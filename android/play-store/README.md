@@ -117,8 +117,10 @@ APK আগের মতো `flutter build apk --release --split-per-abi` দি�
 
 ### Foreground service (dataSync)
 **Foreground service permissions → FOREGROUND_SERVICE_DATA_SYNC** বেছে নিন:
-- Task type: **Network transfer: Upload or download**
-- বর্ণনা (কপি করুন):
+- এই পেজের তালিকায় "Network transfer: Upload or download" নামে কোনো অপশন নেই — তালিকায় আছে
+  Backing up/restoring, Media transcoding, Importing/exporting, আর প্রতিটা ভাগের **Other**।
+  ODM-এর কাজ এগুলোর কোনোটাই না, তাই **Network processing → Other** বেছে নিন।
+- "Other" বাছলে একটা টেক্সট বক্স আসবে — সেখানে এই বর্ণনা লিখুন (কপি করুন):
   ```
   ODM is a download manager. When the user starts a download, a dataSync
   foreground service keeps the transfer running after the user leaves the app
