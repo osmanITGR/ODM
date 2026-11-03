@@ -1,6 +1,10 @@
 package com.osmanit.odm
 
 import android.content.Intent
+import android.content.ActivityNotFoundException
+import android.content.pm.PackageManager
+import android.webkit.MimeTypeMap
+import androidx.core.content.FileProvider
 import android.media.MediaScannerConnection
 import android.os.Build
 import androidx.annotation.NonNull
@@ -41,6 +45,8 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "mux" -> handleMux(call.argument("video"), call.argument("audio"), call.argument("output"), result)
                     "scanFile" -> handleScan(call.argument("path"), result)
+                    "isStoreBuild" -> result.success(isStoreBuild())
+                    "openFile" -> result.success(openFile(call.argument("path")))
                     "keepAwake" -> {
                         DownloadService.setActive(this, call.argument("active") ?: false)
                         result.success(null)
@@ -111,6 +117,42 @@ class MainActivity : FlutterActivity() {
             ?.let { return it }
 
         return candidates.firstOrNull()
+    }
+
+    /** True only in the Google Play build, whose manifest overlay sets the flag. */
+    private fun isStoreBuild(): Boolean {
+        val info = packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA)
+        return info.metaData?.getBoolean("com.osmanit.odm.STORE_BUILD", false) ?: false
+    }
+
+    /**
+     * Open a file in whichever app handles its type.
+     *
+     * The viewer is given a content:// link with read access for this one
+     * call, so neither side needs a storage permission.
+     */
+    private fun openFile(path: String?): Boolean {
+        if (path == null) return false
+        val file = File(path)
+        if (!file.exists()) return false
+
+        val mime = MimeTypeMap.getSingleton()
+            .getMimeTypeFromExtension(file.extension.lowercase()) ?: "*/*"
+        return try {
+            val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+            startActivity(
+                Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, mime)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                },
+            )
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: IllegalArgumentException) {
+            // The path is outside every folder the provider is configured for.
+            false
+        }
     }
 
     private fun handleMux(

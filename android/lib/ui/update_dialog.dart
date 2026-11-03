@@ -8,7 +8,6 @@ library;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -16,6 +15,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../engine/download_engine.dart';
 import '../engine/models.dart';
 import '../engine/rate_limiter.dart';
+import '../services/file_opener.dart';
 import '../services/updater.dart';
 
 Future<void> showUpdateDialog(
@@ -98,10 +98,10 @@ class _UpdateDialogState extends State<_UpdateDialog> {
         return;
       }
 
-      final result = await OpenFilex.open(download.targetPath);
+      final opened = await openFile(download.targetPath);
       if (!mounted) return;
 
-      if (result.type != ResultType.done) {
+      if (!opened) {
         setState(() {
           _downloading = false;
           _error =

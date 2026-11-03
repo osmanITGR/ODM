@@ -1,0 +1,19 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Overlay for the Google Play build (see tool/build_play.ps1).
+         Play forbids an app from installing or updating itself by any route
+         other than Play, so the installer permission the GitHub build uses
+         for its self-updater must not be declared at all. -->
+    <uses-permission
+        android:name="android.permission.REQUEST_INSTALL_PACKAGES"
+        tools:node="remove" />
+
+    <application>
+        <!-- Read by MainActivity so the Dart side can switch off the
+             self-updater and the YouTube extractor in this build. -->
+        <meta-data
+            android:name="com.osmanit.odm.STORE_BUILD"
+            android:value="true" />
+    </application>
+</manifest>

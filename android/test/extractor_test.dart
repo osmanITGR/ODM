@@ -7,6 +7,7 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:odm/engine/extractor.dart';
 import 'package:odm/engine/video_models.dart';
+import 'package:odm/store_build.dart' as store;
 
 MediaFormat _format({
   required String id,
@@ -27,6 +28,7 @@ MediaFormat _format({
 );
 
 void main() {
+  _storeBuildTests();
   group('isDirectMedia', () {
     test('recognises a file extension in the path', () {
       expect(isDirectMedia('https://example.com/clip.mp4'), isTrue);
@@ -236,6 +238,23 @@ void main() {
       );
       final format = _format(id: 'a', ext: 'm4a', acodec: 'mp4a');
       expect(suggestedFilename(info, format), 'My Song.m4a');
+    });
+  });
+}
+
+
+void _storeBuildTests() {
+  group('store build', () {
+    tearDown(() => store.storeBuild = false);
+
+    test('declines YouTube without touching the network', () async {
+      store.storeBuild = true;
+      await expectLater(
+        extract('https://www.youtube.com/watch?v=dQw4w9WgXcQ'),
+        throwsA(
+          isA<ExtractorException>().having((e) => e.isUnsupported, 'isUnsupported', true),
+        ),
+      );
     });
   });
 }

@@ -51,6 +51,15 @@ class DownloadService : Service() {
         return START_STICKY
     }
 
+    /**
+     * Android 15 caps a dataSync service at about six hours a day and calls
+     * this when the cap is reached. The service must stop itself promptly or
+     * the system throws; the transfers then carry on without the notification.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        stopSelf()
+    }
+
     override fun onDestroy() {
         releaseWakeLock()
         super.onDestroy()

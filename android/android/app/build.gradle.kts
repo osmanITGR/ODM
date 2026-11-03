@@ -40,6 +40,14 @@ android {
         versionName = flutter.versionName
     }
 
+    // The Google Play build drops the self-updater's install permission and
+    // flags itself as a store build; see src/play and tool/build_play.ps1.
+    // Switched on with -Pplay=true, so a plain `flutter build` still
+    // produces the GitHub build.
+    if (project.hasProperty("play")) {
+        sourceSets.getByName("release").manifest.srcFile("src/play/AndroidManifest.xml")
+    }
+
     signingConfigs {
         create("release") {
             if (keystorePropertiesFile.exists()) {
@@ -60,6 +68,9 @@ android {
                 // an APK signed this way cannot be updated in place later.
                 signingConfigs.getByName("debug")
             }
+
+            // Lets Play symbolicate native crashes from the bundle.
+            ndk.debugSymbolLevel = "SYMBOL_TABLE"
 
             isMinifyEnabled = true
             isShrinkResources = true

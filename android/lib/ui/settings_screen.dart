@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../engine/rate_limiter.dart';
 import '../services/app_controller.dart';
 import '../services/updater.dart';
+import '../store_build.dart';
 import 'update_dialog.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -168,18 +169,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
             subtitle: _AppVersion(),
           ),
 
-          ListTile(
-            leading: _checkingUpdate
-                ? const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.system_update_outlined),
-            title: const Text('Check for updates'),
-            subtitle: _updateStatus == null ? null : Text(_updateStatus!),
-            onTap: _checkingUpdate ? null : _checkForUpdate,
-          ),
+          if (!storeBuild)
+            ListTile(
+              leading: _checkingUpdate
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.system_update_outlined),
+              title: const Text('Check for updates'),
+              subtitle: _updateStatus == null ? null : Text(_updateStatus!),
+              onTap: _checkingUpdate ? null : _checkForUpdate,
+            ),
 
           ListTile(
             leading: const Icon(Icons.chat_outlined),

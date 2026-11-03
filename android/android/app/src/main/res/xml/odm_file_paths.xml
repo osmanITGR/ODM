@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Where "Open file" and the update installer may hand out content:// links
+     from: the public storage the downloads land in, and the app's own folders. -->
+<paths>
+    <external-path name="external" path="." />
+    <external-files-path name="app_external_files" path="." />
+    <cache-path name="cache" path="." />
+    <files-path name="files" path="." />
+</paths>

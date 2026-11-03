@@ -2,11 +2,11 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:open_filex/open_filex.dart';
 
 import '../engine/models.dart';
 import '../engine/rate_limiter.dart';
 import '../engine/task.dart';
+import '../services/file_opener.dart';
 import 'theme.dart';
 
 class DownloadTile extends StatelessWidget {
@@ -34,7 +34,7 @@ class DownloadTile extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: state == DownloadState.done
-            ? () => OpenFilex.open(task.resultPath)
+            ? () => openFile(task.resultPath)
             : null,
         onLongPress: () => _showMenu(context),
         child: Padding(
@@ -70,7 +70,7 @@ class DownloadTile extends StatelessWidget {
                 onPause: onPause,
                 onResume: onResume,
                 onRetry: onRetry,
-                onOpen: () => OpenFilex.open(task.resultPath),
+                onOpen: () => openFile(task.resultPath),
               ),
             ],
           ),
@@ -102,7 +102,7 @@ class DownloadTile extends StatelessWidget {
                 title: const Text('Open file'),
                 onTap: () {
                   Navigator.pop(sheetContext);
-                  OpenFilex.open(task.resultPath);
+                  openFile(task.resultPath);
                 },
               ),
             ListTile(

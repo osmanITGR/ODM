@@ -11,6 +11,7 @@ import '../engine/rate_limiter.dart';
 import '../engine/task.dart';
 import '../services/app_controller.dart';
 import '../services/updater.dart';
+import '../store_build.dart';
 import 'add_download_sheet.dart';
 import 'download_tile.dart';
 import 'settings_screen.dart';
@@ -54,7 +55,7 @@ class HomeScreenState extends State<HomeScreen> {
   /// Silent when the check fails or the app is current: someone offline
   /// should see nothing rather than an error they did not ask for.
   Future<void> _checkForUpdate() async {
-    if (!await shouldCheckForUpdate()) return;
+    if (storeBuild || !await shouldCheckForUpdate()) return;
     await noteUpdateChecked();
 
     final release = await checkForUpdate();

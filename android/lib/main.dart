@@ -11,11 +11,13 @@ import 'package:flutter/material.dart';
 import 'services/app_controller.dart';
 import 'services/incoming_links.dart';
 import 'services/storage.dart';
+import 'store_build.dart';
 import 'ui/home_screen.dart';
 import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await loadStoreBuild();
   await Storage.ensurePermissions();
   final controller = await AppController.create();
   runApp(OdmApp(controller: controller));

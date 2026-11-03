@@ -12,6 +12,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../store_build.dart';
 import 'download_engine.dart' show probe;
 import 'video_models.dart';
 
@@ -95,6 +96,12 @@ Future<MediaInfo> extract(
   final host = _hostOf(normalised);
 
   if (host.contains('youtube.com') || host.contains('youtu.be')) {
+    if (storeBuild) {
+      throw ExtractorException(
+        'Downloading from YouTube is not supported in this version of ODM.',
+        isUnsupported: true,
+      );
+    }
     return _extractYouTube(normalised, timeout: timeout);
   }
 

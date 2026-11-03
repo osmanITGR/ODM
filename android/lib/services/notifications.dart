@@ -6,7 +6,8 @@ library;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:open_filex/open_filex.dart';
+
+import 'file_opener.dart';
 
 class Notifications {
   static final _plugin = FlutterLocalNotificationsPlugin();
@@ -23,7 +24,7 @@ class Notifications {
         // Tapping a completion notification opens the file itself, which is
         // what the user wanted when they started the download.
         final path = response.payload;
-        if (path != null && path.isNotEmpty) OpenFilex.open(path);
+        if (path != null && path.isNotEmpty) openFile(path);
       },
     );
     _ready = true;
