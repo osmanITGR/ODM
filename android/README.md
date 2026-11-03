@@ -1,6 +1,6 @@
 # ODM for Android
 
-`com.osmanit.odm` · [Osman IT — WhatsApp +8801625251930](https://wa.me/8801625251930)
+`com.osmanit.odm` · [Osman IT — WhatsApp +8801625251930](https://wa.me/8801625251930) · [osmanit.online](https://osmanit.online)
 
 The Android companion to the Windows build in [`../odm/`](../odm/). Same
 segmented engine, same work-stealing speed boost, same resume-across-restarts —
@@ -27,6 +27,10 @@ flutter run
 ```
 
 ## Building
+
+For Google Play, use `.	ooluild_play.ps1` instead; see
+[`play-store/README.md`](play-store/README.md).
+
 
 ```
 flutter build apk --release --split-per-abi

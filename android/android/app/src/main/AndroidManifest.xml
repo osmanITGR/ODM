@@ -91,15 +91,25 @@
                 <data android:host="www.tiktok.com" />
                 <data android:host="tiktok.com" />
                 <data android:host="vm.tiktok.com" />
-                <data android:host="www.youtube.com" />
-                <data android:host="youtube.com" />
-                <data android:host="m.youtube.com" />
-                <data android:host="youtu.be" />
                 <data android:host="twitter.com" />
                 <data android:host="x.com" />
                 <data android:host="vimeo.com" />
                 <data android:host="www.dailymotion.com" />
                 <data android:host="dailymotion.com" />
+            </intent-filter>
+
+            <!-- YouTube is a filter of its own so the Play build can drop it
+                 (see src/play): that build does not download from YouTube. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:host="www.youtube.com" />
+                <data android:host="youtube.com" />
+                <data android:host="m.youtube.com" />
+                <data android:host="youtu.be" />
             </intent-filter>
 
             <!-- A direct media file link, on any host. -->

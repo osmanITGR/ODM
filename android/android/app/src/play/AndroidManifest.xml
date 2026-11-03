@@ -10,6 +10,22 @@
         tools:node="remove" />
 
     <application>
+        <activity android:name=".MainActivity">
+            <!-- Must match the YouTube filter in the main manifest exactly;
+                 the merger identifies an intent filter by its contents. -->
+            <intent-filter tools:node="remove">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:host="www.youtube.com" />
+                <data android:host="youtube.com" />
+                <data android:host="m.youtube.com" />
+                <data android:host="youtu.be" />
+            </intent-filter>
+        </activity>
+
         <!-- Read by MainActivity so the Dart side can switch off the
              self-updater and the YouTube extractor in this build. -->
         <meta-data
