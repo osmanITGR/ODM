@@ -16,7 +16,7 @@ class Notifications {
   static Future<void> init() async {
     if (_ready) return;
     const settings = InitializationSettings(
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      android: AndroidInitializationSettings('ic_stat_odm'),
     );
     await _plugin.initialize(
       settings: settings,

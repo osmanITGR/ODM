@@ -109,6 +109,11 @@ class _AddDownloadSheetState extends State<_AddDownloadSheet> {
       });
     } on ExtractorException catch (error) {
       if (!mounted) return;
+      if (error.isPlainFile) {
+        // Nothing to choose for a plain file; Download queues it as it is.
+        setState(() => _resolving = false);
+        return;
+      }
       setState(() {
         _error = error.message;
         _resolving = false;
@@ -122,11 +127,18 @@ class _AddDownloadSheetState extends State<_AddDownloadSheet> {
     }
   }
 
+  bool _inQueue(String link) => widget.controller.manager.tasks.any(
+    (t) => t.download.url == link && !t.state.isTerminal,
+  );
+
   void _queue() {
     final info = _media;
     final url = _urlField.text.trim();
     if (url.isEmpty) return;
 
+    // The manager hands back the existing task rather than queuing a link
+    // twice; say so instead of claiming something new was added.
+    var duplicate = false;
     if (info == null) {
       // Nothing was resolved. Handing a video page's URL to the engine would
       // download the HTML itself — a few hundred KB of markup saved as a file,
@@ -140,15 +152,19 @@ class _AddDownloadSheetState extends State<_AddDownloadSheet> {
         );
         return;
       }
+      duplicate = _inQueue(url);
       widget.controller.manager.add(url);
     } else {
       final plan = info.plan(maxHeight: _chosenHeight);
+      duplicate = _inQueue((plan.video ?? plan.audio!).url);
       widget.controller.manager.addVideo(info, plan);
     }
 
     Navigator.pop(context);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Added to queue')),
+      SnackBar(
+        content: Text(duplicate ? 'Already in the queue' : 'Added to queue'),
+      ),
     );
   }
 

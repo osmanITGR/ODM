@@ -4,6 +4,8 @@
 /// plus the format-picking logic that decides what actually gets downloaded.
 library;
 
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:odm/engine/extractor.dart';
 import 'package:odm/engine/video_models.dart';
@@ -29,6 +31,7 @@ MediaFormat _format({
 
 void main() {
   _storeBuildTests();
+  _plainFileTests();
   group('isDirectMedia', () {
     test('recognises a file extension in the path', () {
       expect(isDirectMedia('https://example.com/clip.mp4'), isTrue);
@@ -253,6 +256,28 @@ void _storeBuildTests() {
         extract('https://www.youtube.com/watch?v=dQw4w9WgXcQ'),
         throwsA(
           isA<ExtractorException>().having((e) => e.isUnsupported, 'isUnsupported', true),
+        ),
+      );
+    });
+  });
+}
+
+void _plainFileTests() {
+  group('plain files', () {
+    test('a zip link is reported as a file, not a decoding error', () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((request) async {
+        request.response.headers.set('content-type', 'application/zip');
+        // Bytes that are not valid UTF-8, as in any real archive.
+        request.response.add([0x50, 0x4b, 0x03, 0x04, 0xff, 0xfe, 0x00]);
+        await request.response.close();
+      });
+
+      await expectLater(
+        extract('http://127.0.0.1:${server.port}/archive.zip'),
+        throwsA(
+          isA<ExtractorException>().having((e) => e.isPlainFile, 'isPlainFile', true),
         ),
       );
     });

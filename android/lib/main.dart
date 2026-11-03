@@ -7,6 +7,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'services/app_controller.dart';
 import 'services/incoming_links.dart';
@@ -106,6 +107,19 @@ class _OdmAppState extends State<OdmApp> with WidgetsBindingObserver {
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
       themeMode: mode,
+      // Without this Android keeps the light-theme system bars in dark mode,
+      // leaving a pale strip under the app's dark navigation area.
+      builder: (context, child) {
+        final dark = Theme.of(context).brightness == Brightness.dark;
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+              .copyWith(
+                statusBarColor: Colors.transparent,
+                systemNavigationBarColor: Colors.transparent,
+              ),
+          child: child!,
+        );
+      },
       home: HomeScreen(key: _homeKey, controller: widget.controller),
     );
   }

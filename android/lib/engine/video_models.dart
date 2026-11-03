@@ -6,13 +6,22 @@
 library;
 
 class ExtractorException implements Exception {
-  ExtractorException(this.message, {this.isUnsupported = false});
+  ExtractorException(
+    this.message, {
+    this.isUnsupported = false,
+    this.isPlainFile = false,
+  });
 
   final String message;
 
   /// True when no extractor recognised the URL, as opposed to one that
   /// recognised it and failed. The UI wording differs.
   final bool isUnsupported;
+
+  /// True when the link turned out to be an ordinary file — a zip, an image,
+  /// an installer — rather than a page. Not a failure: the caller should just
+  /// download it.
+  final bool isPlainFile;
 
   @override
   String toString() => message;

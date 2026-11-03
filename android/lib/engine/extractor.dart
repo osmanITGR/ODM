@@ -225,12 +225,41 @@ Future<String> _fetchPage(
         'It may be private or region-locked.',
       );
     }
-    return await response.transform(utf8.decoder).join().timeout(timeout);
+
+    // A link to a zip, an image or an installer lands here too. Decoding its
+    // bytes as text fails with a FormatException that means nothing to the
+    // user, so recognise it from the headers and say it is a file.
+    final type = response.headers.contentType;
+    if (type != null && !_isPageType(type)) {
+      await response.drain<void>().timeout(timeout, onTimeout: () {});
+      throw ExtractorException(
+        'This link is a file, not a page.',
+        isPlainFile: true,
+      );
+    }
+
+    // Lenient: one stray byte in a page should not lose the whole page.
+    return await response
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .join()
+        .timeout(timeout);
   } on SocketException {
     throw ExtractorException('No internet connection.');
   } finally {
     client.close(force: true);
   }
+}
+
+/// Whether a response is something to read as markup or JSON, rather than a
+/// file to download.
+bool _isPageType(ContentType type) {
+  final primary = type.primaryType.toLowerCase();
+  final sub = type.subType.toLowerCase();
+  return primary == 'text' ||
+      sub.contains('html') ||
+      sub.contains('xml') ||
+      sub.contains('json') ||
+      sub.contains('javascript');
 }
 
 // -------------------------------------------------------------------------

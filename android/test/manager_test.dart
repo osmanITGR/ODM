@@ -140,6 +140,34 @@ void main() {
 
       expect(second.name, 'clip (2).mp4');
     });
+
+    test('a name the server suggests does not overwrite a file either',
+        () async {
+      // A plain link is queued without a name; the server supplies it once
+      // the download starts. That name used to be taken as-is.
+      await File(p.join(dir.path, 'poster.jpg')).writeAsString('already here');
+
+      final m = manager();
+      final task = m.add('https://example.com/get?id=7', autostart: false);
+
+      expect(task.download.nameFor!('poster.jpg'), 'poster (2).jpg');
+    });
+
+    test('a task does not count its own name against itself', () {
+      final m = manager();
+      final task = m.add('https://example.com/poster.jpg', autostart: false);
+
+      expect(task.download.nameFor!('poster.jpg'), 'poster.jpg');
+    });
+
+    test('a link already in the queue is not queued a second time', () {
+      final m = manager();
+      final first = m.add('https://example.com/a.zip', autostart: false);
+      final again = m.add('https://example.com/a.zip', autostart: false);
+
+      expect(again, same(first));
+      expect(m.tasks.length, 1);
+    });
   });
 
   group('ordering', () {

@@ -89,6 +89,11 @@ class DownloadManager {
     String? thumbnail,
     String? sourcePage,
   }) {
+    // Queuing a link that is already downloading would start a second copy
+    // sharing the first one's resume data; hand back the one in flight.
+    final existing = _inFlight(url);
+    if (existing != null) return existing;
+
     final task = DownloadTask(
       id: _newId(),
       addedAt: DateTime.now(),
@@ -105,6 +110,7 @@ class DownloadManager {
         requestHeaders: headers,
       ),
     );
+    task.download.nameFor = (name) => _uniqueName(name, except: task);
     _tasks[task.id] = task;
     if (autostart) pump();
     notify();
@@ -118,6 +124,11 @@ class DownloadManager {
     String? sourcePage,
   }) {
     final primary = plan.video ?? plan.audio!;
+    // Checked here as well as in add(): re-adding a video+audio pair would
+    // otherwise point the existing pair at a new "(2)" output name.
+    final existing = _inFlight(primary.url);
+    if (existing != null) return existing;
+
     final finalName = _uniqueName(suggestedFilename(info, primary));
 
     if (!plan.needsMux) {
@@ -158,24 +169,37 @@ class DownloadManager {
     return videoTask;
   }
 
+  /// The unfinished task already fetching [url], if there is one.
+  DownloadTask? _inFlight(String url) {
+    for (final task in _tasks.values) {
+      if (task.download.url == url && !task.state.isTerminal) return task;
+    }
+    return null;
+  }
+
   /// Avoid overwriting a file that is already there: "clip.mp4" -> "clip (2).mp4".
-  String _uniqueName(String name) {
+  String _uniqueName(String name, {DownloadTask? except}) {
     final stem = p.basenameWithoutExtension(name);
     final ext = p.extension(name);
     var candidate = name;
     var counter = 2;
-    while (_nameTaken(candidate)) {
+    while (_nameTaken(candidate, except: except)) {
       candidate = '$stem ($counter)$ext';
       counter++;
     }
     return candidate;
   }
 
-  bool _nameTaken(String name) {
+  /// [except] is the task asking: once probed, its own target path already
+  /// carries the name it is checking, and that must not count against it.
+  bool _nameTaken(String name, {DownloadTask? except}) {
     final path = p.join(destDir, name);
     if (File(path).existsSync() || File('$path.part').existsSync()) return true;
     return _tasks.values.any(
-      (t) => p.basename(t.download.targetPath) == name && !t.state.isTerminal,
+      (t) =>
+          t != except &&
+          p.basename(t.download.targetPath) == name &&
+          !t.state.isTerminal,
     );
   }
 
@@ -423,6 +447,7 @@ class DownloadManager {
       final companionId = raw['companion_id'] as String?;
       if (companionId != null) pendingCompanions[task.id] = companionId;
 
+      task.download.nameFor = (name) => _uniqueName(name, except: task);
       _tasks[task.id] = task;
     }
 

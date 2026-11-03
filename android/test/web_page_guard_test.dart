@@ -82,6 +82,18 @@ void main() {
       expect(info.filename, 'file.bin');
     });
 
+    test('reports a dead link as not found, not as a web page', () async {
+      final server = await _serve(contentType: 'text/html', status: 404);
+      addTearDown(() => server.close(force: true));
+
+      await expectLater(
+        probe('http://127.0.0.1:${server.port}/gone.mp4'),
+        throwsA(
+          isA<HttpException>().having((e) => e.message, 'message', contains('404')),
+        ),
+      );
+    });
+
     test('the message tells the user what to do instead', () {
       final message = NotAFileException('https://example.com/watch').toString();
       expect(message, contains('web page'));

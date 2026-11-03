@@ -181,6 +181,17 @@ Future<SourceInfo> probe(
     // Drain the single byte so the connection can be reused or closed cleanly.
     await response.drain<void>().timeout(timeout, onTimeout: () {});
 
+    // Before the web-page check: an error page is HTML too, and calling a
+    // dead link "a web page" sends the user looking for the wrong fix.
+    if (response.statusCode >= 400) {
+      throw HttpException(
+        response.statusCode == 404
+            ? 'file not found on the server (404) — the link may be broken or expired'
+            : 'server returned ${response.statusCode}',
+        uri: Uri.parse(url),
+      );
+    }
+
     _rejectWebPage(response, url);
 
     if (response.statusCode == 206 && contentRange.contains('/')) {
@@ -191,13 +202,6 @@ Future<SourceInfo> probe(
         size: size,
         resumable: size != null && size > 0,
         filename: filenameFrom(finalUrl, response.headers),
-      );
-    }
-
-    if (response.statusCode >= 400) {
-      throw HttpException(
-        'server returned ${response.statusCode}',
-        uri: Uri.parse(url),
       );
     }
 
@@ -245,6 +249,13 @@ class Download {
   final Map<String, String> requestHeaders;
 
   String? _forcedName;
+
+  /// Turns the name a server suggests into one that is free in [destDir].
+  ///
+  /// Only consulted when no name was given up front. Without it, two links
+  /// that serve the same filename — or the same link queued twice — would
+  /// both write to one file, and the second would overwrite the first.
+  String Function(String name)? nameFor;
 
   SourceInfo? info;
   List<Segment> segments = [];
@@ -320,6 +331,19 @@ class Download {
     }
 
     if (payload['url'] != url) return false;
+
+    // This file is keyed by URL, so two downloads of one link share it — the
+    // same link fetched again after a reinstall, say. One whose name was fixed
+    // when it was queued must not adopt another's progress: the segment map
+    // would mark bytes as done that its own part file never received.
+    final recordedName = payload['filename'] as String?;
+    final ownName = _forcedName;
+    if (ownName != null &&
+        recordedName != null &&
+        recordedName != _safeName(ownName)) {
+      return false;
+    }
+
     final rawSegments = payload['segments'];
     if (rawSegments is! List || rawSegments.isEmpty) return false;
 
@@ -579,6 +603,10 @@ class Download {
         progress.state = DownloadState.probing;
         info = await probe(url, timeout: timeout, headers: requestHeaders);
         progress.total = info!.size;
+        final resolve = nameFor;
+        if (_forcedName == null && resolve != null) {
+          _forcedName = resolve(_safeName(info!.filename));
+        }
 
         if (info!.resumable && (info!.size ?? 0) > 0) {
           segments = planSegments(info!.size!, activeConnections);

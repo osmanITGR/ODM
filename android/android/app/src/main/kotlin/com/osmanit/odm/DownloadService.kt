@@ -125,7 +125,7 @@ class DownloadService : Service() {
         return builder
             .setContentTitle("ODM is downloading")
             .setContentText("Tap to see progress")
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(R.drawable.ic_stat_odm)
             .setContentIntent(openApp)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

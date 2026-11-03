@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status-bar icon for ODM's notifications. Android draws small icons as a
+     white silhouette, so a full-colour launcher icon shows up as a plain
+     square; this is the download arrow on its own. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M5,20h14v-2H5V20z M19,9h-4V3H9v6H5l7,7L19,9z" />
+</vector>
