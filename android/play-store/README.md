@@ -21,10 +21,10 @@
 ## ধাপ ০ — জমা দেওয়ার আগে: প্রাইভেসি পলিসি ওয়েবসাইটে তুলুন
 
 অ্যাপের Settings → Privacy policy আর Play Console দুটোই এই ঠিকানা ব্যবহার করে:
-**https://www.osmanit.online/odm/privacy.html** — এখন এটা 404 দেয়, তাই আপলোড বাধ্যতামূলক।
+**https://www.osmanit.online/privacy.html** — এখন এটা 404 দেয়, তাই আপলোড বাধ্যতামূলক।
 
 ফাইল তৈরি আছে:
-- ওয়েবসাইট ফোল্ডারে: `D:\1. My Apps\osmanit-website\osmanit-website\odm\privacy.html`
+- ওয়েবসাইট ফোল্ডারে: `D:\1. My Apps\osmanit-website\osmanit-website\privacy.html`
   (সঙ্গে `sitemap.xml`-এ পেজটা যোগ করা হয়েছে)
 - আপলোডের জন্য zip: `D:\1. My Apps\osmanit-website\odm-privacy-upload.zip`
 
@@ -33,7 +33,7 @@ cPanel-এ আপলোড:
 2. **Upload** → `odm-privacy-upload.zip`
 3. zip-এ রাইট ক্লিক → **Extract** → `public_html`-এ (এতে `odm/privacy.html` তৈরি হবে
    আর `sitemap.xml` আপডেট হবে)
-4. ব্রাউজারে https://www.osmanit.online/odm/privacy.html খুলে দেখুন
+4. ব্রাউজারে https://www.osmanit.online/privacy.html খুলে দেখুন
 
 ## ধাপ ১ — বিল্ড
 
@@ -89,7 +89,7 @@ APK আগের মতো `flutter build apk --release --split-per-abi` দি�
 
 | প্রশ্ন | উত্তর |
 |---|---|
-| Privacy policy | `https://www.osmanit.online/odm/privacy.html` |
+| Privacy policy | `https://www.osmanit.online/privacy.html` |
 | App access | All functionality is available without special access |
 | Ads | No, my app does not contain ads |
 | Content rating | নিচে দেখুন |

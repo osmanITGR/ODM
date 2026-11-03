@@ -46,3 +46,6 @@ android/build/
 android/android/.gradle/
 android/android/app/build/
 android/.flutter-plugins-dependencies
+
+# Play Store bundle is rebuilt from source; don't commit the 50MB binary
+android/play-store/release/*.aab

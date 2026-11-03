@@ -209,7 +209,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             leading: const Icon(Icons.privacy_tip_outlined),
             title: const Text('Privacy policy'),
             onTap: () => launchUrl(
-              Uri.parse('https://www.osmanit.online/odm/privacy.html'),
+              Uri.parse('https://www.osmanit.online/privacy.html'),
               mode: LaunchMode.externalApplication,
             ),
           ),
