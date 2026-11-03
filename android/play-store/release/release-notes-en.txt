@@ -1,9 +1,0 @@
-First Google Play release of ODM.
-
-• Segmented downloads with speed boost and resume
-• Background downloads with progress notification
-• Wi-Fi only mode and an optional speed limit
-• Share a link from any app, or paste one, to start a download
-• Light and dark theme
-
-Please download only content you have the right to download.

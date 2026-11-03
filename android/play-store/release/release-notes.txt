@@ -1,3 +1,15 @@
+<en-US>
+First Google Play release of ODM.
+
+• Segmented downloads with speed boost and resume
+• Background downloads with progress notification
+• Wi-Fi only mode and an optional speed limit
+• Share a link from any app, or paste one, to start a download
+• Light and dark theme
+
+Please download only content you have the right to download.
+</en-US>
+<bn-BD>
 ODM-এর প্রথম Google Play রিলিজ।
 
 • সেগমেন্টেড ডাউনলোড, স্পিড বুস্ট ও রিজিউম
@@ -7,3 +19,4 @@ ODM-এর প্রথম Google Play রিলিজ।
 • লাইট ও ডার্ক থিম
 
 শুধু সেই কনটেন্ট ডাউনলোড করুন যা ডাউনলোড করার অধিকার আপনার আছে।
+</bn-BD>

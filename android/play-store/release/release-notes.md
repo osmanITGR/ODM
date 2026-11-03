@@ -1,22 +1,24 @@
 # Release notes — ODM 1.4.0 (Google Play, first release)
 
-## What's new (Play Console field, max 500 characters)
+## What's new (Play Console field, max 500 characters per language)
 
-The text to paste is in two plain `.txt` files in this same folder, so it
-can be opened and copied without Markdown getting in the way:
+Play's "Release notes" field is one box covering every language at once,
+marked up with a tag pair per language — not a separate field per
+language the way the main store listing is. `release-notes.txt` in this
+folder is already in that format:
 
-- `release-notes-en.txt` — English (en-US), 339 characters
-- `release-notes-bn.txt` — Bengali (bn-BD), 733 characters
+```
+<en-US>
+...English text...
+</en-US>
+<bn-BD>
+...Bengali text...
+</bn-BD>
+```
 
-Both are well under Play's 500-character limit for this field.
-
-## Where this goes
-
-Play Console → your release (Testing → Closed testing, or Production once
-you get there) → **Release notes** field for the matching language. Paste
-`release-notes-en.txt` under en-US; add bn-BD under "Manage translations"
-with `release-notes-bn.txt`, the same way `listing.md`'s Bengali text goes
-in.
+Select the whole file's contents and paste it into that one box. Play
+parses the tags itself; nothing else needs typing. Each language's text is
+under its 500-character limit (English ~330, Bengali ~750).
 
 ## What this release actually contains
 
