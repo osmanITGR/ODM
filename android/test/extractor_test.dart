@@ -245,7 +245,6 @@ void main() {
   });
 }
 
-
 void _storeBuildTests() {
   group('store build', () {
     tearDown(() => store.storeBuild = false);
@@ -255,7 +254,11 @@ void _storeBuildTests() {
       await expectLater(
         extract('https://www.youtube.com/watch?v=dQw4w9WgXcQ'),
         throwsA(
-          isA<ExtractorException>().having((e) => e.isUnsupported, 'isUnsupported', true),
+          isA<ExtractorException>().having(
+            (e) => e.isUnsupported,
+            'isUnsupported',
+            true,
+          ),
         ),
       );
     });
@@ -277,7 +280,11 @@ void _plainFileTests() {
       await expectLater(
         extract('http://127.0.0.1:${server.port}/archive.zip'),
         throwsA(
-          isA<ExtractorException>().having((e) => e.isPlainFile, 'isPlainFile', true),
+          isA<ExtractorException>().having(
+            (e) => e.isPlainFile,
+            'isPlainFile',
+            true,
+          ),
         ),
       );
     });

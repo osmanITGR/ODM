@@ -3,7 +3,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../engine/models.dart';
@@ -84,8 +84,7 @@ class HomeScreenState extends State<HomeScreen> {
     return switch (_filter) {
       _Filter.all => all,
       _Filter.active => all.where((t) => !t.state.isTerminal).toList(),
-      _Filter.done =>
-        all.where((t) => t.state == DownloadState.done).toList(),
+      _Filter.done => all.where((t) => t.state == DownloadState.done).toList(),
     };
   }
 
@@ -98,9 +97,7 @@ class HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: const Text('ODM'),
         actions: [
-          if (widget.controller.tasks.any(
-            (t) => t.state == DownloadState.done,
-          ))
+          if (widget.controller.tasks.any((t) => t.state == DownloadState.done))
             IconButton(
               tooltip: 'Clear finished',
               icon: const Icon(Icons.cleaning_services_outlined),

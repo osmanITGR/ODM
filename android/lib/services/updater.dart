@@ -13,8 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const String _latestReleaseApi =
     'https://api.github.com/repos/osmanITGR/ODM/releases/latest';
-const String releasesPage =
-    'https://github.com/osmanITGR/ODM/releases/latest';
+const String releasesPage = 'https://github.com/osmanITGR/ODM/releases/latest';
 
 /// The asset to fetch. Split-per-ABI builds mean the 64-bit one suits almost
 /// every phone sold since 2017; the 32-bit build is offered on the page for
@@ -42,9 +41,11 @@ class Release {
 
 /// Turn "v1.3.1" into [1, 3, 1], ignoring anything non-numeric.
 List<int> parseVersion(String raw) {
-  final cleaned = raw.trim().replaceFirst(RegExp('^[vV]'), '').split(
-    RegExp(r'[-+]'),
-  ).first;
+  final cleaned = raw
+      .trim()
+      .replaceFirst(RegExp('^[vV]'), '')
+      .split(RegExp(r'[-+]'))
+      .first;
   final parts = <int>[];
   for (final piece in cleaned.split('.')) {
     final digits = piece.replaceAll(RegExp(r'\D'), '');

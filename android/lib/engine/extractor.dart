@@ -7,8 +7,10 @@
 /// the URL is simply a direct media file.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:path/path.dart' as p;
 
@@ -29,7 +31,8 @@ const String _browserUa =
 /// lists the image types a browser would take.
 const Map<String, String> _browserHeaders = {
   'user-agent': _browserUa,
-  'accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,'
+  'accept':
+      'text/html,application/xhtml+xml,application/xml;q=0.9,'
       'image/avif,image/webp,image/apng,*/*;q=0.8',
   'accept-language': 'en-US,en;q=0.9',
   'upgrade-insecure-requests': '1',
@@ -41,14 +44,34 @@ const Map<String, String> _browserHeaders = {
 };
 
 const Set<String> _mediaExtensions = {
-  'mp4', 'mkv', 'webm', 'avi', 'mov', 'flv', 'm4v', '3gp', 'ts', 'mpg', 'mpeg',
-  'mp3', 'm4a', 'aac', 'ogg', 'opus', 'wav', 'flac', 'wma',
+  'mp4',
+  'mkv',
+  'webm',
+  'avi',
+  'mov',
+  'flv',
+  'm4v',
+  '3gp',
+  'ts',
+  'mpg',
+  'mpeg',
+  'mp3',
+  'm4a',
+  'aac',
+  'ogg',
+  'opus',
+  'wav',
+  'flac',
+  'wma',
 };
 
 /// True when the URL points straight at a media file rather than a page.
 bool isDirectMedia(String url) {
   try {
-    final ext = p.extension(Uri.parse(url).path).replaceFirst('.', '').toLowerCase();
+    final ext = p
+        .extension(Uri.parse(url).path)
+        .replaceFirst('.', '')
+        .toLowerCase();
     return _mediaExtensions.contains(ext);
   } catch (_) {
     return false;
@@ -64,13 +87,40 @@ bool isMediaPage(String url) {
   if (isDirectMedia(url)) return false;
 
   const hosts = [
-    'youtube.com', 'youtu.be', 'facebook.com', 'fb.watch', 'fb.com',
-    'instagram.com', 'instagr.am', 'tiktok.com', 'twitter.com', 'x.com',
-    'vimeo.com', 'dailymotion.com', 'dai.ly', 'reddit.com', 'redd.it',
-    'twitch.tv', 'pinterest.com', 'pin.it', 'linkedin.com', 'snapchat.com',
-    'tumblr.com', 'soundcloud.com', 'bilibili.com', 'ok.ru', 'vk.com',
-    'rumble.com', 'odysee.com', 'streamable.com', 'imgur.com', 'likee.video',
-    'threads.net', 'kuaishou.com', 'weibo.com', 'douyin.com',
+    'youtube.com',
+    'youtu.be',
+    'facebook.com',
+    'fb.watch',
+    'fb.com',
+    'instagram.com',
+    'instagr.am',
+    'tiktok.com',
+    'twitter.com',
+    'x.com',
+    'vimeo.com',
+    'dailymotion.com',
+    'dai.ly',
+    'reddit.com',
+    'redd.it',
+    'twitch.tv',
+    'pinterest.com',
+    'pin.it',
+    'linkedin.com',
+    'snapchat.com',
+    'tumblr.com',
+    'soundcloud.com',
+    'bilibili.com',
+    'ok.ru',
+    'vk.com',
+    'rumble.com',
+    'odysee.com',
+    'streamable.com',
+    'imgur.com',
+    'likee.video',
+    'threads.net',
+    'kuaishou.com',
+    'weibo.com',
+    'douyin.com',
   ];
   try {
     final host = Uri.parse(url).host.toLowerCase().replaceFirst('www.', '');
@@ -113,16 +163,13 @@ Future<MediaInfo> extract(
   try {
     final info = await probe(normalised, timeout: timeout);
     if (isDirectMedia(info.url) || _looksLikeMedia(info.filename)) {
-      return _directMediaInfo(info.url, timeout: timeout);
+      return await _directMediaInfo(info.url, timeout: timeout);
     }
   } on Exception {
     // Fall through to the unsupported message below.
   }
 
-  throw ExtractorException(
-    _noVideoMessage(host),
-    isUnsupported: true,
-  );
+  throw ExtractorException(_noVideoMessage(host), isUnsupported: true);
 }
 
 /// Explain a failed extraction in terms of what the user can do about it.
@@ -179,7 +226,14 @@ Future<MediaInfo> _directMediaInfo(
 
   final ext = p.extension(filename).replaceFirst('.', '').toLowerCase();
   final isAudio = {
-    'mp3', 'm4a', 'aac', 'ogg', 'opus', 'wav', 'flac', 'wma',
+    'mp3',
+    'm4a',
+    'aac',
+    'ogg',
+    'opus',
+    'wav',
+    'flac',
+    'wma',
   }.contains(ext);
 
   return MediaInfo(
@@ -450,139 +504,383 @@ String _extensionOf(String url) {
 // YouTube
 // -------------------------------------------------------------------------
 
-/// Resolve a YouTube watch URL through the InnerTube player endpoint.
+/// One InnerTube client identity: what ODM claims to be when asking YouTube
+/// for a video's streams.
+class _YouTubeClient {
+  const _YouTubeClient({
+    required this.name,
+    required this.id,
+    required this.version,
+    required this.userAgent,
+    this.extra = const {},
+  });
+
+  final String name;
+  final int id;
+  final String version;
+  final String userAgent;
+  final Map<String, Object> extra;
+
+  Map<String, Object?> context(String? visitorData) => {
+    'clientName': name,
+    'clientVersion': version,
+    ...extra,
+    'hl': 'en',
+    'gl': 'US',
+    'visitorData': ?visitorData,
+  };
+}
+
+/// Clients that hand out plain stream URLs, best first.
 ///
-/// The watch page itself no longer carries usable stream URLs, and the ones it
-/// does carry are signature-ciphered. The Android client's player response
-/// returns unciphered URLs, which is the only route that works without a
-/// JavaScript interpreter on board.
+/// Every other client either scrambles its URLs with a signature that only
+/// YouTube's player JavaScript can undo, or wants a proof-of-origin token that
+/// only a real browser can mint. These three need neither — when they are sent
+/// a visitor ID, which is the detail the old code missed: without one, YouTube
+/// answers every request with "Sign in to confirm you're not a bot".
+///
+/// The list is ordered by what each one returns. VISIONOS gives every quality;
+/// ANDROID_VR mostly does too, but its combined 360p stream is refused; ANDROID
+/// is the last resort and only ever yields that combined 360p stream.
+const List<_YouTubeClient> _youTubeClients = [
+  _YouTubeClient(
+    name: 'VISIONOS',
+    id: 101,
+    version: '1.02',
+    userAgent:
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 '
+        '(KHTML, like Gecko) Version/26.0 Safari/605.1.15',
+    extra: {
+      'deviceMake': 'Apple',
+      'deviceModel': 'RealityDevice17,1',
+      'osName': 'visionOS',
+      'osVersion': '26.5.23O471',
+    },
+  ),
+  _YouTubeClient(
+    name: 'ANDROID_VR',
+    id: 28,
+    version: '1.65.10',
+    userAgent:
+        'com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; '
+        'Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip',
+    extra: {
+      'deviceMake': 'Oculus',
+      'deviceModel': 'Quest 3',
+      'androidSdkVersion': 32,
+      'osName': 'Android',
+      'osVersion': '12L',
+    },
+  ),
+  _YouTubeClient(
+    name: 'ANDROID',
+    id: 3,
+    version: '21.26.364',
+    userAgent:
+        'com.google.android.youtube/21.26.364 (Linux; U; Android 11) gzip',
+    extra: {'androidSdkVersion': 30, 'osName': 'Android', 'osVersion': '11'},
+  ),
+];
+
+/// Resolve a YouTube link through the InnerTube player endpoint.
+///
+/// The watch page no longer carries usable stream URLs, so this asks the API
+/// the apps themselves use. Each client in [_youTubeClients] is tried in turn,
+/// and a client's answer is only accepted once one of its streams has actually
+/// been opened: YouTube sometimes lists URLs that it then refuses with 403,
+/// and queuing those is what left downloads stuck at 0%.
 Future<MediaInfo> _extractYouTube(
   String url, {
   required Duration timeout,
 }) async {
-  final videoId = _youTubeId(url);
+  final videoId = youTubeVideoId(url);
   if (videoId == null) {
     throw ExtractorException('That does not look like a YouTube video link.');
   }
 
   final client = HttpClient()..connectionTimeout = timeout;
   try {
-    final request = await client
-        .postUrl(Uri.parse('https://www.youtube.com/youtubei/v1/player'))
-        .timeout(timeout);
-    request.headers.set('content-type', 'application/json');
-    request.headers.set(
-      'user-agent',
-      'com.google.android.youtube/19.09.37 (Linux; U; Android 14) gzip',
-    );
-    request.headers.set('x-youtube-client-name', '3');
-    request.headers.set('x-youtube-client-version', '19.09.37');
+    final visitorData = await _youTubeVisitorData(client, timeout: timeout);
 
-    request.write(
-      jsonEncode({
-        'videoId': videoId,
-        'context': {
-          'client': {
-            'clientName': 'ANDROID',
-            'clientVersion': '19.09.37',
-            'androidSdkVersion': 34,
-            'hl': 'en',
-            'gl': 'US',
-          },
-        },
-        'contentCheckOk': true,
-        'racyCheckOk': true,
-      }),
-    );
-
-    final response = await request.close().timeout(timeout);
-    final body = await response.transform(utf8.decoder).join().timeout(timeout);
-    final data = jsonDecode(body) as Map<String, dynamic>;
-
-    final status = data['playabilityStatus'] as Map<String, dynamic>?;
-    final playable = status?['status'] as String?;
-    if (playable != null && playable != 'OK') {
-      throw ExtractorException(
-        _youTubeStatusMessage(playable, status?['reason'] as String?),
-      );
-    }
-
-    final details = data['videoDetails'] as Map<String, dynamic>? ?? {};
-    final streaming =
-        data['streamingData'] as Map<String, dynamic>? ?? const {};
-
-    final raw = <Map<String, dynamic>>[
-      ...(streaming['formats'] as List? ?? const []).cast(),
-      ...(streaming['adaptiveFormats'] as List? ?? const []).cast(),
-    ];
-
-    final formats = <MediaFormat>[];
-    for (final entry in raw) {
-      final streamUrl = entry['url'] as String?;
-      // A ciphered stream needs the player's JS to unscramble; skip it rather
-      // than queue a download that would 403.
-      if (streamUrl == null || streamUrl.isEmpty) continue;
-
-      final mime = (entry['mimeType'] as String?) ?? '';
-      final height = entry['height'] as int?;
-      final ext = _mimeToExtension(mime);
-      final hasVideo = mime.startsWith('video/');
-      final hasAudio =
-          mime.startsWith('audio/') || (entry['audioQuality'] != null && hasVideo);
-
-      String label;
-      if (hasVideo && height != null) {
-        label = '${height}p ($ext)';
-        final fps = entry['fps'] as int?;
-        if (fps != null && fps > 30) label = '${height}p$fps ($ext)';
-      } else if (mime.startsWith('audio/')) {
-        final bitrate = entry['bitrate'] as int?;
-        label = bitrate != null
-            ? 'Audio ${(bitrate / 1000).round()}k ($ext)'
-            : 'Audio ($ext)';
-      } else {
-        label = entry['qualityLabel'] as String? ?? 'Stream ($ext)';
+    ExtractorException? firstFailure;
+    for (final yt in _youTubeClients) {
+      try {
+        final info = await _youTubePlayer(
+          client,
+          yt,
+          videoId,
+          visitorData: visitorData,
+          timeout: timeout,
+        );
+        if (info != null) return info;
+      } on ExtractorException catch (error) {
+        // A private or removed video fails the same way on every client, so
+        // the first client's explanation is the one worth showing.
+        firstFailure ??= error;
+      } on SocketException {
+        throw ExtractorException('No internet connection.');
+      } on TimeoutException {
+        firstFailure ??= ExtractorException(
+          'YouTube took too long to answer. Check the connection and try '
+          'again.',
+        );
+      } on FormatException {
+        firstFailure ??= ExtractorException(
+          'YouTube returned an unreadable response.',
+        );
+      } on HttpException {
+        // One client's endpoint failing says nothing about the next one.
       }
-
-      formats.add(
-        MediaFormat(
-          formatId: '${entry['itag'] ?? formats.length}',
-          url: streamUrl,
-          ext: ext,
-          label: label,
-          filesize: int.tryParse('${entry['contentLength'] ?? ''}'),
-          height: height,
-          vcodec: hasVideo ? _codecOf(mime, 0) : 'none',
-          acodec: mime.startsWith('audio/')
-              ? _codecOf(mime, 0)
-              : (hasAudio ? 'aac' : 'none'),
-        ),
-      );
     }
 
-    if (formats.isEmpty) {
-      throw ExtractorException(
-        'YouTube did not return any downloadable streams for this video. '
-        'It may be protected or streamed live.',
-      );
-    }
-
-    final seconds = int.tryParse('${details['lengthSeconds'] ?? ''}');
-    return MediaInfo(
-      title: safeTitle(details['title'] as String? ?? 'video'),
-      webpageUrl: 'https://www.youtube.com/watch?v=$videoId',
-      duration: seconds == null ? null : Duration(seconds: seconds),
-      thumbnail: _youTubeThumbnail(details),
-      uploader: details['author'] as String?,
-      formats: formats,
-    );
-  } on FormatException {
-    throw ExtractorException('YouTube returned an unreadable response.');
+    throw firstFailure ??
+        ExtractorException(
+          'YouTube did not return any downloadable streams for this video. '
+          'It may be protected, members-only, or streamed live.',
+        );
   } on SocketException {
     throw ExtractorException('No internet connection.');
   } finally {
     client.close(force: true);
   }
+}
+
+/// The anonymous visitor ID YouTube hands every new browser.
+///
+/// The service worker's config is a few KB and carries it, which beats
+/// downloading the 1.5 MB watch page for one string. The watch page is the
+/// fallback for when that endpoint moves.
+Future<String?> _youTubeVisitorData(
+  HttpClient client, {
+  required Duration timeout,
+}) async {
+  for (final source in [
+    'https://www.youtube.com/sw.js_data',
+    'https://www.youtube.com/',
+  ]) {
+    try {
+      final request = await client.getUrl(Uri.parse(source)).timeout(timeout);
+      request.headers.set('user-agent', _browserUa);
+      request.headers.set('accept-language', 'en-US,en;q=0.9');
+      // Skips the EU cookie-consent interstitial, which has no config in it.
+      request.cookies.add(Cookie('CONSENT', 'YES+cb'));
+      final response = await request.close().timeout(timeout);
+      final body = await response
+          .transform(const Utf8Decoder(allowMalformed: true))
+          .join()
+          .timeout(timeout);
+      if (response.statusCode >= 400) continue;
+
+      final match =
+          RegExp(r'"VISITOR_DATA"\s*:\s*"([^"]+)"').firstMatch(body) ??
+          // sw.js_data is positional JSON; the ID is the only value shaped
+          // like this protobuf-in-base64.
+          RegExp(r'"(Cg[A-Za-z0-9_\-]{10,}(?:%3D|=)*)"').firstMatch(body);
+      final value = match?.group(1);
+      if (value != null && value.isNotEmpty) {
+        return Uri.decodeComponent(value);
+      }
+    } on Exception {
+      // Try the next source; without any ID the clients are still asked.
+    }
+  }
+  return null;
+}
+
+/// Ask one client for the video. Null means "this client could not help, try
+/// the next one"; an exception means the video itself is unavailable.
+Future<MediaInfo?> _youTubePlayer(
+  HttpClient client,
+  _YouTubeClient yt,
+  String videoId, {
+  required String? visitorData,
+  required Duration timeout,
+}) async {
+  final request = await client
+      .postUrl(
+        Uri.parse(
+          'https://www.youtube.com/youtubei/v1/player?prettyPrint=false',
+        ),
+      )
+      .timeout(timeout);
+  request.headers.set('content-type', 'application/json');
+  request.headers.set('user-agent', yt.userAgent);
+  request.headers.set('origin', 'https://www.youtube.com');
+  request.headers.set('x-youtube-client-name', '${yt.id}');
+  request.headers.set('x-youtube-client-version', yt.version);
+  if (visitorData != null) {
+    request.headers.set('x-goog-visitor-id', visitorData);
+  }
+  request.write(
+    jsonEncode({
+      'videoId': videoId,
+      'context': {'client': yt.context(visitorData)},
+      'contentCheckOk': true,
+      'racyCheckOk': true,
+    }),
+  );
+
+  final response = await request.close().timeout(timeout);
+  final body = await response.transform(utf8.decoder).join().timeout(timeout);
+  if (response.statusCode >= 400) return null;
+  final data = jsonDecode(body) as Map<String, dynamic>;
+
+  final status = data['playabilityStatus'] as Map<String, dynamic>?;
+  final playable = status?['status'] as String?;
+  if (playable != null && playable != 'OK') {
+    final reason = status?['reason'] as String?;
+    // The bot check is about this client, not the video: the next one may
+    // well be let through.
+    if (_isBotCheck(reason)) return null;
+    throw ExtractorException(_youTubeStatusMessage(playable, reason));
+  }
+
+  final formats = youTubeFormats(
+    data['streamingData'] as Map<String, dynamic>? ?? const {},
+    userAgent: yt.userAgent,
+  );
+  if (formats.isEmpty) return null;
+
+  // Open the stream this video would actually be downloaded from. A client
+  // whose URLs are refused is no better than one that returned none.
+  final details = data['videoDetails'] as Map<String, dynamic>? ?? {};
+  final seconds = int.tryParse('${details['lengthSeconds'] ?? ''}');
+  final info = MediaInfo(
+    title: safeTitle(details['title'] as String? ?? 'video'),
+    webpageUrl: 'https://www.youtube.com/watch?v=$videoId',
+    duration: seconds == null ? null : Duration(seconds: seconds),
+    thumbnail: _youTubeThumbnail(details),
+    uploader: details['author'] as String?,
+    formats: formats,
+  );
+  final sample = info.plan().streams.first;
+  if (!await _streamOpens(client, sample, timeout: timeout)) return null;
+  return info;
+}
+
+bool _isBotCheck(String? reason) {
+  final lower = reason?.toLowerCase() ?? '';
+  return lower.contains('not a bot') || lower.contains('confirm you');
+}
+
+/// Whether a stream URL serves bytes, checked with a one-byte range request.
+Future<bool> _streamOpens(
+  HttpClient client,
+  MediaFormat format, {
+  required Duration timeout,
+}) async {
+  try {
+    final request = await client.getUrl(Uri.parse(format.url)).timeout(timeout);
+    format.headers.forEach(request.headers.set);
+    request.headers.set('range', 'bytes=0-0');
+    final response = await request.close().timeout(timeout);
+    await response.drain<void>().timeout(timeout, onTimeout: () {});
+    return response.statusCode == 206 || response.statusCode == 200;
+  } on Exception {
+    return false;
+  }
+}
+
+/// Turn a player response's streamingData into the formats ODM can use.
+///
+/// Public for the tests. Three kinds of stream are dropped on purpose:
+///  * ones that need decrypting or stitching from numbered fragments (DRM,
+///    "OTF" live-style streams), which one ranged file cannot hold;
+///  * dubbed and dynamic-range-compressed audio, which duplicate the
+///    original track and would otherwise be picked for being larger;
+///  * VP9, AV1 and Opus. The video and audio halves are joined on the phone
+///    by Android's MediaMuxer into an MP4, and MP4 there means H.264 and AAC.
+///    Offering a 4K VP9 stream would only fail at the joining step, after the
+///    whole thing had been downloaded.
+List<MediaFormat> youTubeFormats(
+  Map<String, dynamic> streaming, {
+  required String userAgent,
+}) {
+  final raw = <Map<String, dynamic>>[
+    ...(streaming['formats'] as List? ?? const []).cast(),
+    ...(streaming['adaptiveFormats'] as List? ?? const []).cast(),
+  ];
+
+  final formats = <MediaFormat>[];
+  for (final entry in raw) {
+    final streamUrl = entry['url'] as String?;
+    // A ciphered stream needs the player's JS to unscramble; skip it rather
+    // than queue a download that would 403.
+    if (streamUrl == null || streamUrl.isEmpty) continue;
+    if (entry['drmFamilies'] != null) continue;
+    if (entry['type'] == 'FORMAT_STREAM_TYPE_OTF') continue;
+    if (entry['isDrc'] == true) continue;
+    final track = entry['audioTrack'] as Map<String, dynamic>?;
+    if (track != null && track['audioIsDefault'] == false) continue;
+
+    final mime = (entry['mimeType'] as String?) ?? '';
+    final codecs = _codecsOf(mime);
+    final isVideo = mime.startsWith('video/');
+    final isAudio = mime.startsWith('audio/');
+    if (!isVideo && !isAudio) continue;
+
+    final videoCodec = isVideo ? codecs.first : 'none';
+    // A video/ mime with two codecs is a combined stream with its own audio.
+    final audioCodec = isAudio
+        ? codecs.first
+        : (codecs.length > 1 ? codecs[1] : 'none');
+
+    if (isVideo && !_muxableVideo(videoCodec)) continue;
+    if (audioCodec != 'none' && !audioCodec.startsWith('mp4a')) continue;
+
+    // Quality is named after the short side, so a 1080x1920 Short is
+    // "1080p" like any other phone-recorded 1080p clip.
+    final width = entry['width'] as int?;
+    final tall = entry['height'] as int?;
+    final height = (width != null && tall != null)
+        ? math.min(width, tall)
+        : tall;
+    final ext = isAudio ? 'm4a' : 'mp4';
+
+    String label;
+    if (isVideo && height != null) {
+      label = '${height}p ($ext)';
+      final fps = entry['fps'] as int?;
+      if (fps != null && fps > 30) label = '${height}p$fps ($ext)';
+    } else if (isAudio) {
+      final bitrate = entry['bitrate'] as int?;
+      label = bitrate != null
+          ? 'Audio ${(bitrate / 1000).round()}k ($ext)'
+          : 'Audio ($ext)';
+    } else {
+      label = entry['qualityLabel'] as String? ?? 'Stream ($ext)';
+    }
+
+    formats.add(
+      MediaFormat(
+        formatId: '${entry['itag'] ?? formats.length}',
+        url: streamUrl,
+        ext: ext,
+        label: label,
+        filesize: int.tryParse('${entry['contentLength'] ?? ''}'),
+        height: isVideo ? height : null,
+        vcodec: videoCodec,
+        acodec: audioCodec,
+        // The stream URL is bound to the client that asked for it; the CDN
+        // is more forgiving when the download looks like that same client.
+        headers: {'User-Agent': userAgent},
+      ),
+    );
+  }
+  return formats;
+}
+
+/// Video codecs MediaMuxer writes into MP4 on every Android version ODM runs
+/// on: H.264 (avc1) and HEVC (hev1/hvc1).
+bool _muxableVideo(String codec) =>
+    codec.startsWith('avc1') ||
+    codec.startsWith('hev1') ||
+    codec.startsWith('hvc1');
+
+List<String> _codecsOf(String mime) {
+  final match = RegExp(r'codecs="([^"]+)"').firstMatch(mime);
+  if (match == null) return const ['unknown'];
+  return match.group(1)!.split(',').map((c) => c.trim()).toList();
 }
 
 String _youTubeStatusMessage(String status, String? reason) {
@@ -608,41 +906,33 @@ String? _youTubeThumbnail(Map<String, dynamic> details) {
   return (thumbnails.last as Map<String, dynamic>)['url'] as String?;
 }
 
-String? _youTubeId(String url) {
+/// The 11-character ID in any of the link shapes YouTube shares.
+///
+/// watch?v=, youtu.be/, /shorts/, /embed/, /live/, /v/, and music.youtube.com
+/// all carry it; anything that does not look like an ID is rejected here
+/// rather than sent to the API to fail there.
+String? youTubeVideoId(String url) {
+  final idShape = RegExp(r'^[A-Za-z0-9_-]{11}$');
+  String? accept(String? candidate) =>
+      candidate != null && idShape.hasMatch(candidate) ? candidate : null;
+
   try {
-    final uri = Uri.parse(url);
+    final uri = Uri.parse(url.trim());
     final host = uri.host.toLowerCase();
-    if (host.contains('youtu.be')) {
-      final segments = uri.pathSegments;
-      return segments.isEmpty ? null : segments.first;
+    final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+    if (host == 'youtu.be' || host.endsWith('.youtu.be')) {
+      return segments.isEmpty ? null : accept(segments.first);
     }
-    final v = uri.queryParameters['v'];
-    if (v != null && v.isNotEmpty) return v;
-    // /shorts/<id>, /embed/<id>, /live/<id>
-    final segments = uri.pathSegments;
-    for (final prefix in ['shorts', 'embed', 'live', 'v']) {
+    final v = accept(uri.queryParameters['v']);
+    if (v != null) return v;
+    for (final prefix in ['shorts', 'embed', 'live', 'v', 'e']) {
       final index = segments.indexOf(prefix);
       if (index != -1 && index + 1 < segments.length) {
-        return segments[index + 1];
+        return accept(segments[index + 1]);
       }
     }
   } catch (_) {
     return null;
   }
   return null;
-}
-
-String _mimeToExtension(String mime) {
-  if (mime.contains('mp4')) return 'mp4';
-  if (mime.contains('webm')) return 'webm';
-  if (mime.contains('3gpp')) return '3gp';
-  if (mime.startsWith('audio/mp4')) return 'm4a';
-  return 'mp4';
-}
-
-String _codecOf(String mime, int index) {
-  final match = RegExp(r'codecs="([^"]+)"').firstMatch(mime);
-  if (match == null) return 'unknown';
-  final parts = match.group(1)!.split(',');
-  return index < parts.length ? parts[index].trim() : 'unknown';
 }

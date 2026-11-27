@@ -23,8 +23,9 @@ Future<HttpServer> _serveBytes(List<int> body) async {
     response.headers.set('content-type', 'application/octet-stream');
     response.headers.set('accept-ranges', 'bytes');
 
-    final range = RegExp(r'bytes=(\d+)-(\d*)')
-        .firstMatch(request.headers.value('range') ?? '');
+    final range = RegExp(
+      r'bytes=(\d+)-(\d*)',
+    ).firstMatch(request.headers.value('range') ?? '');
     if (range == null) {
       response.contentLength = body.length;
       response.add(body);
@@ -54,41 +55,47 @@ void main() {
     if (await dir.exists()) await dir.delete(recursive: true);
   });
 
-  test('a renamed download ignores resume data recorded for another name',
-      () async {
-    final body = List<int>.generate(64 * 1024, (i) => (i * 31 + 7) % 256);
-    final server = await _serveBytes(body);
-    addTearDown(() => server.close(force: true));
-    final url = 'http://127.0.0.1:${server.port}/clip.bin';
+  test(
+    'a renamed download ignores resume data recorded for another name',
+    () async {
+      final body = List<int>.generate(64 * 1024, (i) => (i * 31 + 7) % 256);
+      final server = await _serveBytes(body);
+      addTearDown(() => server.close(force: true));
+      final url = 'http://127.0.0.1:${server.port}/clip.bin';
 
-    // What an earlier download of the same link left behind: a sidecar that
-    // says every byte is done, recorded under the original name.
-    final digest = sha256.convert(utf8.encode(url)).toString().substring(0, 16);
-    await File(p.join(dir.path, '.odm-$digest.json')).writeAsString(
-      jsonEncode({
-        'url': url,
-        'final_url': url,
-        'size': body.length,
-        'filename': 'clip.bin',
-        'segments': [
-          [0, 0, body.length - 1, body.length],
-        ],
-      }),
-    );
-    // The new download's own part file exists at full size but is empty —
-    // exactly what would be finalised if the stale sidecar were trusted.
-    await File(p.join(dir.path, 'clip (2).bin.part'))
-        .writeAsBytes(List<int>.filled(body.length, 0));
+      // What an earlier download of the same link left behind: a sidecar that
+      // says every byte is done, recorded under the original name.
+      final digest = sha256
+          .convert(utf8.encode(url))
+          .toString()
+          .substring(0, 16);
+      await File(p.join(dir.path, '.odm-$digest.json')).writeAsString(
+        jsonEncode({
+          'url': url,
+          'final_url': url,
+          'size': body.length,
+          'filename': 'clip.bin',
+          'segments': [
+            [0, 0, body.length - 1, body.length],
+          ],
+        }),
+      );
+      // The new download's own part file exists at full size but is empty —
+      // exactly what would be finalised if the stale sidecar were trusted.
+      await File(
+        p.join(dir.path, 'clip (2).bin.part'),
+      ).writeAsBytes(List<int>.filled(body.length, 0));
 
-    final download = Download(
-      url: url,
-      destDir: dir.path,
-      connections: 2,
-      filename: 'clip (2).bin',
-    );
-    await download.start();
+      final download = Download(
+        url: url,
+        destDir: dir.path,
+        connections: 2,
+        filename: 'clip (2).bin',
+      );
+      await download.start();
 
-    expect(download.progress.state, DownloadState.done);
-    expect(await File(p.join(dir.path, 'clip (2).bin')).readAsBytes(), body);
-  });
+      expect(download.progress.state, DownloadState.done);
+      expect(await File(p.join(dir.path, 'clip (2).bin')).readAsBytes(), body);
+    },
+  );
 }

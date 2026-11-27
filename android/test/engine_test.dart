@@ -98,22 +98,24 @@ void main() {
       expect(waited, greaterThan(200));
     });
 
-    test('lowering the rate does not leave a burst of stale tokens banked',
-        () async {
-      final limiter = RateLimiter(1024 * 1024);
-      limiter.setRate(1024);
-      expect(limiter.rate, 1024);
+    test(
+      'lowering the rate does not leave a burst of stale tokens banked',
+      () async {
+        final limiter = RateLimiter(1024 * 1024);
+        limiter.setRate(1024);
+        expect(limiter.rate, 1024);
 
-      // The old bucket held 1 MB; after the drop it must hold at most 1 KB, so
-      // a 1 KB read empties it and the next one has to wait for a refill.
-      await limiter.take(1024);
-      final started = DateTime.now();
-      await limiter.take(512);
-      expect(
-        DateTime.now().difference(started).inMilliseconds,
-        greaterThan(200),
-      );
-    });
+        // The old bucket held 1 MB; after the drop it must hold at most 1 KB, so
+        // a 1 KB read empties it and the next one has to wait for a refill.
+        await limiter.take(1024);
+        final started = DateTime.now();
+        await limiter.take(512);
+        expect(
+          DateTime.now().difference(started).inMilliseconds,
+          greaterThan(200),
+        );
+      },
+    );
 
     test('a read larger than the rate completes instead of hanging', () async {
       // The bucket caps at one second's worth, so a 64 KB socket block at
@@ -127,21 +129,26 @@ void main() {
           );
     });
 
-    test('an oversized read is paid back before the next one proceeds',
-        () async {
-      final limiter = RateLimiter(1024);
-      await limiter.take(4096);
+    test(
+      'an oversized read is paid back before the next one proceeds',
+      () async {
+        final limiter = RateLimiter(1024);
+        await limiter.take(4096);
 
-      // Four seconds of debt was just incurred; the next read cannot be free.
-      final started = DateTime.now();
-      await limiter
-          .take(256)
-          .timeout(const Duration(seconds: 10), onTimeout: () => fail('hung'));
-      expect(
-        DateTime.now().difference(started).inMilliseconds,
-        greaterThan(200),
-      );
-    });
+        // Four seconds of debt was just incurred; the next read cannot be free.
+        final started = DateTime.now();
+        await limiter
+            .take(256)
+            .timeout(
+              const Duration(seconds: 10),
+              onTimeout: () => fail('hung'),
+            );
+        expect(
+          DateTime.now().difference(started).inMilliseconds,
+          greaterThan(200),
+        );
+      },
+    );
   });
 
   group('Progress', () {

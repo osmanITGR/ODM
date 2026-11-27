@@ -31,28 +31,37 @@ void main() {
   group('persistence', () {
     test('the queue survives a restart', () async {
       final first = manager();
-      first.add('https://example.com/a.zip',
-          autostart: false, filename: 'a.zip');
-      first.add('https://example.com/b.mp4',
-          autostart: false, filename: 'b.mp4');
+      first.add(
+        'https://example.com/a.zip',
+        autostart: false,
+        filename: 'a.zip',
+      );
+      first.add(
+        'https://example.com/b.mp4',
+        autostart: false,
+        filename: 'b.mp4',
+      );
       await first.persist();
 
       final second = manager();
       await second.restore();
 
       expect(second.tasks.length, 2);
-      expect(
-        second.tasks.map((t) => t.name).toList()..sort(),
-        ['a.zip', 'b.mp4'],
-      );
+      expect(second.tasks.map((t) => t.name).toList()..sort(), [
+        'a.zip',
+        'b.mp4',
+      ]);
     });
 
     test('nothing resumes on its own after a restart', () async {
       // A killed process cannot know how far its sockets got, so everything
       // comes back paused rather than silently spending the user's data.
       final first = manager();
-      first.add('https://example.com/a.zip',
-          autostart: false, filename: 'a.zip');
+      first.add(
+        'https://example.com/a.zip',
+        autostart: false,
+        filename: 'a.zip',
+      );
       await first.persist();
 
       final second = manager();
@@ -63,8 +72,11 @@ void main() {
 
     test('a task the user paused stays held', () async {
       final first = manager();
-      final task = first.add('https://example.com/a.zip',
-          autostart: false, filename: 'a.zip');
+      final task = first.add(
+        'https://example.com/a.zip',
+        autostart: false,
+        filename: 'a.zip',
+      );
       task.held = true;
       await first.persist();
 
@@ -76,8 +88,11 @@ void main() {
 
     test('a finished download comes back finished', () async {
       final first = manager();
-      final task = first.add('https://example.com/a.zip',
-          autostart: false, filename: 'a.zip');
+      final task = first.add(
+        'https://example.com/a.zip',
+        autostart: false,
+        filename: 'a.zip',
+      );
       task.download.progress
         ..state = DownloadState.done
         ..total = 1000
@@ -121,37 +136,49 @@ void main() {
   });
 
   group('naming', () {
-    test('a second download of the same name does not overwrite the first',
-        () async {
-      await File(p.join(dir.path, 'clip.mp4')).writeAsString('already here');
+    test(
+      'a second download of the same name does not overwrite the first',
+      () async {
+        await File(p.join(dir.path, 'clip.mp4')).writeAsString('already here');
 
-      final m = manager();
-      final task =
-          m.add('https://example.com/clip.mp4', autostart: false, filename: 'clip.mp4');
+        final m = manager();
+        final task = m.add(
+          'https://example.com/clip.mp4',
+          autostart: false,
+          filename: 'clip.mp4',
+        );
 
-      expect(task.name, 'clip (2).mp4');
-    });
+        expect(task.name, 'clip (2).mp4');
+      },
+    );
 
     test('queued names are counted too, not just files on disk', () {
       final m = manager();
       m.add('https://a.com/clip.mp4', autostart: false, filename: 'clip.mp4');
-      final second =
-          m.add('https://b.com/clip.mp4', autostart: false, filename: 'clip.mp4');
+      final second = m.add(
+        'https://b.com/clip.mp4',
+        autostart: false,
+        filename: 'clip.mp4',
+      );
 
       expect(second.name, 'clip (2).mp4');
     });
 
-    test('a name the server suggests does not overwrite a file either',
-        () async {
-      // A plain link is queued without a name; the server supplies it once
-      // the download starts. That name used to be taken as-is.
-      await File(p.join(dir.path, 'poster.jpg')).writeAsString('already here');
+    test(
+      'a name the server suggests does not overwrite a file either',
+      () async {
+        // A plain link is queued without a name; the server supplies it once
+        // the download starts. That name used to be taken as-is.
+        await File(
+          p.join(dir.path, 'poster.jpg'),
+        ).writeAsString('already here');
 
-      final m = manager();
-      final task = m.add('https://example.com/get?id=7', autostart: false);
+        final m = manager();
+        final task = m.add('https://example.com/get?id=7', autostart: false);
 
-      expect(task.download.nameFor!('poster.jpg'), 'poster (2).jpg');
-    });
+        expect(task.download.nameFor!('poster.jpg'), 'poster (2).jpg');
+      },
+    );
 
     test('a task does not count its own name against itself', () {
       final m = manager();
@@ -173,12 +200,18 @@ void main() {
   group('ordering', () {
     test('the newest download is listed first', () async {
       final m = manager();
-      m.add('https://example.com/first.zip',
-          autostart: false, filename: 'first.zip');
+      m.add(
+        'https://example.com/first.zip',
+        autostart: false,
+        filename: 'first.zip',
+      );
       // The list sorts by timestamp, which needs to actually differ.
       await Future<void>.delayed(const Duration(milliseconds: 5));
-      m.add('https://example.com/second.zip',
-          autostart: false, filename: 'second.zip');
+      m.add(
+        'https://example.com/second.zip',
+        autostart: false,
+        filename: 'second.zip',
+      );
 
       expect(m.tasks.first.name, 'second.zip');
     });

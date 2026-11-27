@@ -32,18 +32,13 @@ void main() {
       final yesterday = DateTime.now()
           .subtract(const Duration(hours: 25))
           .millisecondsSinceEpoch;
-      SharedPreferences.setMockInitialValues({
-        'last_update_check': yesterday,
-      });
+      SharedPreferences.setMockInitialValues({'last_update_check': yesterday});
       expect(await shouldCheckForUpdate(), isTrue);
     });
 
     test('a shorter interval can be asked for', () async {
       await noteUpdateChecked();
-      expect(
-        await shouldCheckForUpdate(interval: Duration.zero),
-        isTrue,
-      );
+      expect(await shouldCheckForUpdate(interval: Duration.zero), isTrue);
     });
   });
 

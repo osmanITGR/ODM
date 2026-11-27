@@ -1,17 +1,14 @@
 /// The app's visual language, in one place.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A deep blue that reads as "utility software" rather than "media app", and
 /// keeps enough contrast against both surfaces for progress bars to pop.
 const Color _seed = Color(0xFF1F6FEB);
 
 ThemeData buildTheme(Brightness brightness) {
-  final scheme = ColorScheme.fromSeed(
-    seedColor: _seed,
-    brightness: brightness,
-  );
+  final scheme = ColorScheme.fromSeed(seedColor: _seed, brightness: brightness);
 
   return ThemeData(
     colorScheme: scheme,
@@ -64,10 +61,7 @@ ThemeData buildTheme(Brightness brightness) {
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: scheme.primary, width: 2),
       ),
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 14,
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     ),
     listTileTheme: const ListTileThemeData(
       contentPadding: EdgeInsets.symmetric(horizontal: 16),
@@ -87,8 +81,7 @@ ThemeData buildTheme(Brightness brightness) {
 /// Status colours, derived per-theme so they stay legible in both.
 class StatusColors {
   static Color running(ColorScheme scheme) => scheme.primary;
-  static Color done(ColorScheme scheme) =>
-      scheme.brightness == Brightness.dark
+  static Color done(ColorScheme scheme) => scheme.brightness == Brightness.dark
       ? const Color(0xFF4ADE80)
       : const Color(0xFF16A34A);
   static Color paused(ColorScheme scheme) => scheme.onSurfaceVariant;

@@ -89,7 +89,11 @@ void main() {
       await expectLater(
         probe('http://127.0.0.1:${server.port}/gone.mp4'),
         throwsA(
-          isA<HttpException>().having((e) => e.message, 'message', contains('404')),
+          isA<HttpException>().having(
+            (e) => e.message,
+            'message',
+            contains('404'),
+          ),
         ),
       );
     });

@@ -1,7 +1,7 @@
 /// One row in the download list.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../engine/models.dart';
 import '../engine/rate_limiter.dart';
@@ -142,10 +142,7 @@ class _Icon extends StatelessWidget {
       DownloadState.muxing => (Icons.merge_type, scheme.primary),
       DownloadState.probing => (Icons.search, scheme.primary),
       DownloadState.running => (Icons.downloading, scheme.primary),
-      DownloadState.pending => (
-        Icons.schedule,
-        StatusColors.paused(scheme),
-      ),
+      DownloadState.pending => (Icons.schedule, StatusColors.paused(scheme)),
     };
 
     return Container(
@@ -208,8 +205,7 @@ class _StatusLine extends StatelessWidget {
 
     final text = switch (task.state) {
       DownloadState.done => formatBytes(task.totalBytes ?? task.downloaded),
-      DownloadState.error =>
-        task.progress.error ?? 'Failed',
+      DownloadState.error => task.progress.error ?? 'Failed',
       DownloadState.probing => 'Checking link…',
       DownloadState.muxing => 'Joining video and audio…',
       DownloadState.pending => 'Waiting in queue',
@@ -230,7 +226,9 @@ class _StatusLine extends StatelessWidget {
 
   String _runningText() {
     final done = formatBytes(task.downloaded);
-    final total = task.totalBytes == null ? '' : ' of ${formatBytes(task.totalBytes)}';
+    final total = task.totalBytes == null
+        ? ''
+        : ' of ${formatBytes(task.totalBytes)}';
     final speed = task.speed > 0 ? ' · ${formatSpeed(task.speed)}' : '';
     final eta = task.progress.eta;
     final left = eta == null ? '' : ' · ${formatDuration(eta)} left';
@@ -256,16 +254,10 @@ class _ActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (icon, action, tooltip) = switch (state) {
-      DownloadState.running || DownloadState.probing => (
-        Icons.pause,
-        onPause,
-        'Pause',
-      ),
-      DownloadState.paused || DownloadState.pending => (
-        Icons.play_arrow,
-        onResume,
-        'Resume',
-      ),
+      DownloadState.running ||
+      DownloadState.probing => (Icons.pause, onPause, 'Pause'),
+      DownloadState.paused ||
+      DownloadState.pending => (Icons.play_arrow, onResume, 'Resume'),
       DownloadState.error => (Icons.refresh, onRetry, 'Try again'),
       DownloadState.done => (Icons.open_in_new, onOpen, 'Open'),
       // Muxing cannot be interrupted safely — it would leave a broken file.

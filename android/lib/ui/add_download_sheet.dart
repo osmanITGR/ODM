@@ -5,7 +5,7 @@
 /// the matching choice — the user never has to say which kind it was.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../engine/extractor.dart';
@@ -26,10 +26,7 @@ Future<void> showAddDownloadSheet(
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
-      child: _AddDownloadSheet(
-        controller: controller,
-        initialUrl: initialUrl,
-      ),
+      child: _AddDownloadSheet(controller: controller, initialUrl: initialUrl),
     ),
   );
 }
@@ -327,9 +324,7 @@ class _ErrorNotice extends StatelessWidget {
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(message, style: const TextStyle(fontSize: 13.5)),
-              ],
+              children: [Text(message, style: const TextStyle(fontSize: 13.5))],
             ),
           ),
         ],

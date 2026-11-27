@@ -7,7 +7,7 @@ library;
 
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -25,10 +25,8 @@ Future<void> showUpdateDialog(
 ) {
   return showDialog<void>(
     context: context,
-    builder: (_) => _UpdateDialog(
-      release: release,
-      currentVersion: currentVersion,
-    ),
+    builder: (_) =>
+        _UpdateDialog(release: release, currentVersion: currentVersion),
   );
 }
 
@@ -78,12 +76,11 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       _download = download;
 
       // Poll rather than await: the engine reports progress on the object.
-      final ticker = Stream<void>.periodic(
-        const Duration(milliseconds: 400),
-      ).listen((_) {
-        if (!mounted) return;
-        setState(() => _percent = download.progress.percent);
-      });
+      final ticker = Stream<void>.periodic(const Duration(milliseconds: 400))
+          .listen((_) {
+            if (!mounted) return;
+            setState(() => _percent = download.progress.percent);
+          });
 
       await download.start();
       await ticker.cancel();

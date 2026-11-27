@@ -27,6 +27,90 @@ const int minSplit = 2 * 1024 * 1024;
 /// per-connection throttling without hammering the server.
 const int plainConnections = 2;
 
+/// The most one HTTP request asks for on a host that throttles long ranges.
+///
+/// YouTube's CDN serves a request for the whole remaining file at a fraction
+/// of line speed, and a 10 MB range at full speed — measured at 3.6 MB/s
+/// against 8.3 MB/s down a single connection. Asking for the file 10 MB at a
+/// time, over a kept-alive connection, keeps every request in the fast band.
+const int throttledRequestBytes = 10 * 1024 * 1024;
+
+/// Hosts known to throttle long ranges, matched as a suffix of the host.
+const List<String> _throttlingHosts = ['googlevideo.com'];
+
+/// The most connections worth opening to a host in [_throttlingHosts].
+///
+/// YouTube's CDN gives each connection close to full speed once requests are
+/// kept short, and starts stalling connections when one file has many open
+/// at once: measured, 1–2 connections reached 8.4 MB/s and 8–16 only 6.5–6.9.
+/// Four leaves headroom for a phone whose single connection is slow.
+const int throttledHostConnections = 4;
+
+bool _isThrottlingHost(String url) {
+  try {
+    final host = Uri.parse(url).host.toLowerCase();
+    return _throttlingHosts.any(
+      (suffix) => host == suffix || host.endsWith('.$suffix'),
+    );
+  } catch (_) {
+    // A malformed URL fails later, where the error can be shown.
+    return false;
+  }
+}
+
+/// How large one request may be for [url]: null means "the whole segment".
+int? requestCapFor(String url) =>
+    _isThrottlingHost(url) ? throttledRequestBytes : null;
+
+/// How many connections a [size]-byte file at [url] should get, given
+/// [wanted] from the settings.
+///
+/// On a throttling host there is no point opening a connection for less than
+/// one request's worth: a 9 MB audio track took 1 s down one connection and
+/// 6.5 s split four ways, because the CDN parks one of the four.
+int connectionsFor(String url, int wanted, int size) {
+  if (!_isThrottlingHost(url)) return wanted;
+  final byRequests = (size / throttledRequestBytes).ceil();
+  return math.max(
+    1,
+    math.min(wanted, math.min(throttledHostConnections, byRequests)),
+  );
+}
+
+/// How long a request runs before its speed is judged against its peers.
+const Duration _slowCheckAfter = Duration(seconds: 6);
+
+/// With boost on, a connection that delivers nothing for this long is
+/// reopened rather than waited on for the full timeout. A CDN that parks one
+/// connection out of several usually serves a fresh one straight away.
+const Duration _stallAfter = Duration(seconds: 5);
+
+/// A request running below this share of the per-connection average is
+/// dropped and reopened. Servers that throttle per connection usually hand a
+/// fresh one a fresh allowance, so this is how a stalled worker catches up.
+const double _slowShare = 0.25;
+
+/// HTTP statuses that retrying will not fix: the link is gone or expired.
+const Set<int> _deadStatuses = {401, 403, 404, 410};
+
+/// Attempts at a dead status before the download is failed rather than retried.
+///
+/// More than one, because a CDN occasionally refuses a single request from a
+/// burst; enough to ride that out, few enough that an expired link says so in
+/// seconds instead of spinning at 0% forever.
+const int _deadStatusAttempts = 4;
+
+/// Thrown inside a worker to drop a slow connection and reopen it at once.
+class _SlowConnection implements Exception {
+  const _SlowConnection();
+}
+
+/// An HTTP status, kept as a number so a dead link can be told from a blip.
+class _StatusException extends HttpException {
+  _StatusException(this.status) : super('HTTP $status');
+  final int status;
+}
+
 /// Split [size] into roughly equal ranges, avoiding uselessly small parts.
 List<Segment> planSegments(
   int size,
@@ -265,6 +349,15 @@ class Download {
   bool _paused = false;
   String? _lastError;
 
+  /// Set when the server has refused this download for good; every worker
+  /// winds down and the download ends in error instead of retrying forever.
+  String? _fatal;
+
+  bool get _halt => _stop || _fatal != null;
+
+  /// Requests currently streaming a body, for the slow-connection check.
+  int _streaming = 0;
+
   /// Rolling window of (timestamp, bytes) used to compute the live speed.
   final List<(DateTime, int)> _samples = [];
   DateTime _windowStart = DateTime.now();
@@ -442,92 +535,193 @@ class Download {
   /// That is what makes boost measurably faster rather than a label.
   Future<void> _worker(Segment initial, RandomAccessFile handle) async {
     Segment? segment = initial;
-    while (segment != null && !_stop) {
+    while (segment != null && !_halt) {
       await _fetchSegment(segment, handle);
-      if (_stop || !segment.complete) return;
+      if (_halt || !segment.complete) return;
 
       segment = _stealWork();
-      while (segment == null && boost && _workOutstanding && !_stop) {
+      while (segment == null && boost && _workOutstanding && !_halt) {
         // Nothing splittable yet, but peers are still going. Wait for a laggard
         // to fall far enough behind to be worth halving.
         await Future<void>.delayed(const Duration(milliseconds: 250));
-        if (_stop) return;
+        if (_halt) return;
         segment = _stealWork();
       }
     }
   }
 
+  /// Fetch [segment] into its region of the part file.
+  ///
+  /// One connection is opened and kept for the whole segment. On a host that
+  /// throttles long ranges the segment is asked for in [requestCapFor]-sized
+  /// pieces down that one connection, so each piece costs a request but no
+  /// new handshake.
   Future<void> _fetchSegment(Segment segment, RandomAccessFile handle) async {
     var attempt = 0;
-    while (!segment.complete && !_stop) {
-      await _awaitResume();
-      if (_stop) return;
+    var deadStatusSeen = 0;
+    final cap = requestCapFor(info!.url);
+    HttpClient? client;
 
-      final start = segment.start + segment.done;
-      final client = HttpClient()..connectionTimeout = timeout;
-      _clients.add(client);
+    void dropClient() {
+      final c = client;
+      if (c == null) return;
+      _clients.remove(c);
+      c.close(force: true);
+      client = null;
+    }
 
-      try {
-        final request = await client
-            .getUrl(Uri.parse(info!.url))
-            .timeout(timeout);
-        request.headers.set('user-agent', userAgent);
-        request.headers.set('accept-encoding', 'identity');
-        request.headers.set('range', 'bytes=$start-${segment.end}');
-        requestHeaders.forEach(request.headers.set);
+    try {
+      while (!segment.complete && !_halt) {
+        await _awaitResume();
+        if (_halt) return;
 
-        final response = await request.close().timeout(timeout);
-        if (response.statusCode != 206 && response.statusCode != 200) {
-          throw HttpException('HTTP ${response.statusCode}');
-        }
+        final start = segment.start + segment.done;
+        final requestEnd = cap == null
+            ? segment.end
+            : math.min(segment.end, start + cap - 1);
 
-        var writeAt = start;
-        await for (final block in response.timeout(timeout)) {
-          if (_stop) {
-            await response.detachSocket().then((s) => s.destroy()).catchError(
-              (_) {},
-            );
-            return;
+        final http = client ??= HttpClient()
+          ..connectionTimeout = timeout
+          ..idleTimeout = const Duration(seconds: 15);
+        if (!_clients.contains(http)) _clients.add(http);
+
+        try {
+          final request = await http
+              .getUrl(Uri.parse(info!.url))
+              .timeout(timeout);
+          request.headers.set('user-agent', userAgent);
+          request.headers.set('accept-encoding', 'identity');
+          request.headers.set('range', 'bytes=$start-$requestEnd');
+          requestHeaders.forEach(request.headers.set);
+
+          final response = await request.close().timeout(timeout);
+          if (response.statusCode != 206 && response.statusCode != 200) {
+            await response.drain<void>().catchError((_) {});
+            throw _StatusException(response.statusCode);
           }
-          await _awaitResume();
-          if (_stop) return;
+          // A 200 carries the file from byte 0, which only lines up with this
+          // segment when the segment starts there.
+          if (response.statusCode == 200 && start != 0) {
+            await response.drain<void>().catchError((_) {});
+            throw const HttpException('server ignored the byte range');
+          }
 
-          await limiter.take(block.length);
+          var writeAt = start;
+          final clock = Stopwatch()..start();
+          var requestBytes = 0;
+          _streaming++;
+          try {
+            await for (final block in response.timeout(
+              boost ? _stallAfter : timeout,
+            )) {
+              if (_halt) return;
+              await _awaitResume();
+              if (_halt) return;
 
-          // A stealer may have moved segment.end since this response opened,
-          // so never write past it.
-          final wanted = segment.remaining;
-          if (wanted <= 0) return;
-          final data = block.length > wanted ? block.sublist(0, wanted) : block;
+              await limiter.take(block.length);
 
-          await handle.setPosition(writeAt);
-          await handle.writeFrom(data);
-          writeAt += data.length;
-          segment.done += data.length;
-          _noteBytes(data.length);
+              // A stealer may have moved segment.end since this response
+              // opened, so never write past it.
+              final wanted = segment.remaining;
+              if (wanted <= 0) return;
+              final data = block.length > wanted
+                  ? block.sublist(0, wanted)
+                  : block;
 
-          if (segment.complete) return;
+              await handle.setPosition(writeAt);
+              await handle.writeFrom(data);
+              writeAt += data.length;
+              segment.done += data.length;
+              requestBytes += data.length;
+              _noteBytes(data.length);
+
+              if (segment.complete) return;
+              if (_isSlow(clock.elapsed, requestBytes, segment)) {
+                throw const _SlowConnection();
+              }
+            }
+          } on TimeoutException {
+            // A stalled body under boost: reopen at once, like a slow one.
+            if (boost) throw const _SlowConnection();
+            rethrow;
+          } finally {
+            _streaming--;
+          }
+
+          // A full piece arrived; the next one goes down the same connection.
+          if (writeAt > math.min(requestEnd, segment.end)) {
+            attempt = 0;
+            deadStatusSeen = 0;
+            continue;
+          }
+
+          // The stream ended without filling the range: treat as a dropped
+          // connection and retry from where it stopped.
+          if (!segment.complete && !_halt) {
+            throw const HttpException('connection closed early');
+          }
+        } on _SlowConnection {
+          // Not an error: reconnect straight away, without backing off.
+          dropClient();
+        } catch (error) {
+          dropClient();
+          if (_halt) return;
+          _lastError = _describeError(error);
+
+          if (error is _StatusException &&
+              _deadStatuses.contains(error.status)) {
+            deadStatusSeen++;
+            if (deadStatusSeen >= _deadStatusAttempts) {
+              _fail(_deadLinkMessage(error.status));
+              return;
+            }
+          }
+
+          attempt++;
+          // Back off a little on repeated failures, but keep retrying: a phone
+          // switching cell towers should recover on its own.
+          final backoff = math.min(attempt, 5);
+          await Future<void>.delayed(Duration(seconds: backoff));
         }
-
-        // The stream ended without filling the range: treat as a dropped
-        // connection and retry from where it stopped.
-        if (!segment.complete && !_stop) {
-          throw const HttpException('connection closed early');
-        }
-      } catch (error) {
-        if (_stop) return;
-        _lastError = _describeError(error);
-        attempt++;
-        // Back off a little on repeated failures, but keep retrying: a phone
-        // switching cell towers should recover on its own.
-        final backoff = math.min(attempt, 5);
-        await Future<void>.delayed(Duration(seconds: backoff));
-      } finally {
-        _clients.remove(client);
-        client.close(force: true);
       }
+    } finally {
+      dropClient();
     }
   }
+
+  /// Whether the request that has moved [bytes] in [elapsed] is lagging far
+  /// enough behind its peers to be worth reopening.
+  ///
+  /// Only judged with boost on, with peers to compare against, and with no
+  /// speed cap — under a cap every connection is slow on purpose.
+  bool _isSlow(Duration elapsed, int bytes, Segment segment) {
+    if (!boost || limiter.rate > 0) return false;
+    if (elapsed < _slowCheckAfter || _streaming < 2) return false;
+    // Reconnecting costs a round trip; for the last stretch it is not worth it.
+    if (segment.remaining < minSplit) return false;
+    final share = progress.speed / _streaming;
+    if (share <= 0) return false;
+    final mine = bytes / (elapsed.inMicroseconds / 1e6);
+    return mine < share * _slowShare;
+  }
+
+  /// End the download in error: every worker stops at its next check.
+  void _fail(String message) {
+    if (_fatal != null) return;
+    _fatal = message;
+    for (final client in List.of(_clients)) {
+      client.close(force: true);
+    }
+  }
+
+  String _deadLinkMessage(int status) => switch (status) {
+    404 || 410 =>
+      'The file is no longer on the server (HTTP $status). The link may have '
+          'expired; add the download again from its page.',
+    _ =>
+      'The server refused the download (HTTP $status). Video links expire '
+          'after a few hours; add it again from the video page.',
+  };
 
   /// Fallback for servers that ignore Range: one stream, no resume.
   Future<void> _singleStream() async {
@@ -537,7 +731,9 @@ class Download {
     final sink = part.openWrite();
 
     try {
-      final request = await client.getUrl(Uri.parse(info!.url)).timeout(timeout);
+      final request = await client
+          .getUrl(Uri.parse(info!.url))
+          .timeout(timeout);
       request.headers.set('user-agent', userAgent);
       request.headers.set('accept-encoding', 'identity');
       requestHeaders.forEach(request.headers.set);
@@ -587,6 +783,8 @@ class Download {
     _stop = false;
     _paused = false;
     _lastError = null;
+    _fatal = null;
+    _streaming = 0;
     // A resumed download must not average against its old idle gap.
     _samples.clear();
     _windowStart = DateTime.now();
@@ -609,7 +807,10 @@ class Download {
         }
 
         if (info!.resumable && (info!.size ?? 0) > 0) {
-          segments = planSegments(info!.size!, activeConnections);
+          segments = planSegments(
+            info!.size!,
+            connectionsFor(info!.url, activeConnections, info!.size!),
+          );
           // Preallocate so each worker can write straight into its own region
           // with no reassembly step at the end.
           final part = await File(partPath).create(recursive: true);
@@ -646,6 +847,15 @@ class Download {
 
       if (_stop) {
         progress.state = DownloadState.paused;
+        await _saveMeta();
+        return;
+      }
+
+      final fatal = _fatal;
+      if (fatal != null) {
+        progress.state = DownloadState.error;
+        progress.error = fatal;
+        progress.speed = 0.0;
         await _saveMeta();
         return;
       }

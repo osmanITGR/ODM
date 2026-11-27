@@ -88,7 +88,10 @@ void main() {
         ),
         'https://www.facebook.com/share/v/abc123/',
       );
-      expect(firstUrlIn('https://fb.watch/xY9zAbC/'), 'https://fb.watch/xY9zAbC/');
+      expect(
+        firstUrlIn('https://fb.watch/xY9zAbC/'),
+        'https://fb.watch/xY9zAbC/',
+      );
     });
 
     test('returns null when there is no link', () {

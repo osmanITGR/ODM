@@ -86,13 +86,13 @@ class AppController extends ChangeNotifier {
   /// The service must run exactly while work is in flight: leaving it up drains
   /// the battery, taking it down early gets the process suspended mid-transfer.
   void _syncForegroundService() {
-    final busy = manager.tasks.any((t) => t.state.isActive) ||
-        manager.activeCount > 0;
+    final busy =
+        manager.tasks.any((t) => t.state.isActive) || manager.activeCount > 0;
     if (busy == _serviceActive) return;
     _serviceActive = busy;
-    _platform
-        .invokeMethod<void>('keepAwake', {'active': busy})
-        .catchError((Object error) {
+    _platform.invokeMethod<void>('keepAwake', {'active': busy}).catchError((
+      Object error,
+    ) {
       debugPrint('foreground service toggle failed: $error');
     });
   }
@@ -126,7 +126,8 @@ class AppController extends ChangeNotifier {
   void _watchConnectivity() {
     _connectivity = Connectivity().onConnectivityChanged.listen((results) {
       final wasMetered = _onMeteredConnection;
-      _onMeteredConnection = results.isNotEmpty &&
+      _onMeteredConnection =
+          results.isNotEmpty &&
           !results.contains(ConnectivityResult.wifi) &&
           !results.contains(ConnectivityResult.ethernet) &&
           !results.contains(ConnectivityResult.none);

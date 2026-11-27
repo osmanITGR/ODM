@@ -29,7 +29,8 @@ class Storage {
     }
 
     // Always writable, but only visible to this app and wiped on uninstall.
-    final fallback = await getExternalStorageDirectory() ??
+    final fallback =
+        await getExternalStorageDirectory() ??
         await getApplicationDocumentsDirectory();
     final dir = Directory(p.join(fallback.path, 'Downloads'));
     if (!await dir.exists()) await dir.create(recursive: true);

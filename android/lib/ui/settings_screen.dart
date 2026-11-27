@@ -1,7 +1,7 @@
 /// Settings.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -78,8 +78,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           SwitchListTile(
             title: const Text('Speed boost'),
             subtitle: const Text(
-              'When one connection finishes early it takes over the slowest '
-              'remaining part instead of going idle.',
+              'Uses every connection above, lets a connection that finishes '
+              'early take over the slowest remaining part, and reopens any '
+              'connection that falls far behind the others.',
             ),
             value: settings.boost,
             onChanged: (v) => setState(() => settings.boost = v),
@@ -138,13 +139,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           ListTile(
             title: const Text('Theme'),
-            subtitle: Text(
-              switch (settings.themeMode) {
-                1 => 'Light',
-                2 => 'Dark',
-                _ => 'Follow system',
-              },
-            ),
+            subtitle: Text(switch (settings.themeMode) {
+              1 => 'Light',
+              2 => 'Dark',
+              _ => 'Follow system',
+            }),
             trailing: const Icon(Icons.chevron_right),
             onTap: _pickTheme,
           ),
