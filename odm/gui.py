@@ -12,6 +12,7 @@ from tkinter import filedialog
 import customtkinter as ctk
 
 from . import __version__ as _app_version_string
+from . import store
 from .bridge import Bridge
 from .clipboard import ClipboardMonitor
 from .engine import State
@@ -455,6 +456,9 @@ class App(ctk.CTk):
         if not url.lower().startswith(("http://", "https://")):
             self.summary_label.configure(text="Enter a http:// or https:// link")
             return
+        if store.is_blocked(url):
+            self.summary_label.configure(text=store.UNSUPPORTED_MESSAGE)
+            return
         self.manager.dest_dir = Path(self.dest_var.get())
         self.manager.connections = int(self.conn_var.get())
         self.url_entry.delete(0, "end")
@@ -621,6 +625,10 @@ class App(ctk.CTk):
                 pass
 
     def _bridge_download(self, url: str, filename: str | None) -> None:
+        if store.is_blocked(url):
+            self.after(0, lambda: self.summary_label.configure(
+                text=store.UNSUPPORTED_MESSAGE))
+            return
         self.after(0, lambda: self.manager.add(url, filename=filename))
 
     # updates ----------------------------------------------------------
@@ -987,12 +995,17 @@ class App(ctk.CTk):
 
             threading.Thread(target=look, daemon=True).start()
 
-        ctk.CTkButton(
-            dialog, text="Check for updates", width=140, height=30,
-            corner_radius=6, fg_color=SURFACE_2, hover_color=BORDER,
-            border_width=1, border_color=BORDER, font=ctk.CTkFont(size=11),
-            command=check_now,
-        ).pack(padx=20, pady=(8, 0), anchor="w")
+        if store.is_store_build():
+            update_state.set(
+                f"Version {_app_version_string} - updates come from Microsoft Store"
+            )
+        else:
+            ctk.CTkButton(
+                dialog, text="Check for updates", width=140, height=30,
+                corner_radius=6, fg_color=SURFACE_2, hover_color=BORDER,
+                border_width=1, border_color=BORDER, font=ctk.CTkFont(size=11),
+                command=check_now,
+            ).pack(padx=20, pady=(8, 0), anchor="w")
 
         ctk.CTkButton(
             dialog, text="Close", height=32, corner_radius=8, fg_color=SURFACE_2,

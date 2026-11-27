@@ -16,7 +16,7 @@ import sys
 import winreg
 from pathlib import Path
 
-from . import __version__
+from . import __version__, store
 
 APP_NAME = "ODM"
 DISPLAY_NAME = "ODM - Osman Download Manager"
@@ -26,7 +26,11 @@ VERSION = __version__
 UNINSTALL_KEY = rf"Software\Microsoft\Windows\CurrentVersion\Uninstall\{APP_NAME}"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
-INSTALL_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / APP_NAME
+INSTALL_DIR = (
+    store.shared_dir()
+    if store.is_store_build()
+    else Path(os.environ.get("LOCALAPPDATA", Path.home())) / APP_NAME
+)
 TARGET_EXE = INSTALL_DIR / "ODM.exe"
 EXTENSION_DIR = INSTALL_DIR / "extension"
 
@@ -43,6 +47,8 @@ def is_installed() -> bool:
     """True when this process is the copy living in the install directory."""
     if not is_frozen():
         return True  # running from source; never offer to install
+    if store.is_store_build():
+        return True  # Windows installed it
     try:
         return current_exe() == TARGET_EXE.resolve()
     except OSError:
@@ -70,6 +76,19 @@ def _copy_extension() -> None:
     if EXTENSION_DIR.exists():
         shutil.rmtree(EXTENSION_DIR, ignore_errors=True)
     shutil.copytree(source, EXTENSION_DIR)
+
+
+def prepare_store_files() -> None:
+    """Unpack the extension for a Store install, which has no setup step.
+
+    Runs on every launch so that a Store update also updates the extension.
+    A failure only costs browser integration, so it must not stop the app.
+    """
+    try:
+        INSTALL_DIR.mkdir(parents=True, exist_ok=True)
+        _copy_extension()
+    except OSError:
+        pass
 
 
 def _make_shortcut(link: Path, target: Path, description: str) -> None:

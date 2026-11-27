@@ -15,7 +15,10 @@ def main() -> int:
         confirm_uninstall()
         return 0
 
-    from odm import setup
+    from odm import setup, store
+
+    if store.is_store_build():
+        setup.prepare_store_files()
 
     if not setup.is_installed() and "--no-setup" not in sys.argv:
         from odm.setup_ui import run_setup

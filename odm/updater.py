@@ -21,7 +21,7 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import __version__
+from . import __version__, store
 
 LATEST_RELEASE_API = "https://api.github.com/repos/osmanITGR/ODM/releases/latest"
 RELEASES_PAGE = "https://github.com/osmanITGR/ODM/releases/latest"
@@ -73,6 +73,8 @@ def should_check(interval_hours: float = 24.0) -> bool:
     who restart often and leave offices and cafes hitting the limit, so the
     automatic check is daily. The Settings button ignores this.
     """
+    if store.is_store_build():
+        return False  # the Store delivers updates
     stamp = _stamp_file()
     try:
         last = float(stamp.read_text(encoding="utf-8").strip())

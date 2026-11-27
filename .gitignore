@@ -49,3 +49,6 @@ android/.flutter-plugins-dependencies
 
 # Play Store bundle is rebuilt from source; don't commit the 50MB binary
 android/play-store/release/*.aab
+
+# Microsoft Store package is rebuilt from source; do not commit the binary
+release/microsoft-store/package/*.msix
