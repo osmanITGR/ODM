@@ -1,22 +1,22 @@
 <en-US>
-First Google Play release of ODM.
-
-• Segmented downloads with speed boost and resume
-• Background downloads with progress notification
-• Wi-Fi only mode and an optional speed limit
-• Share a link from any app, or paste one, to start a download
-• Light and dark theme
+• TikTok videos download again
+• New: download videos from X (Twitter) posts
+• Links to a video player page no longer save a broken file
+• Clearer messages when a site needs you to sign in
+• Video titles show correctly
+• ODM is now free with ads
+• When a new version is out, the app asks you to update before continuing
 
 Please download only content you have the right to download.
 </en-US>
 <bn-BD>
-ODM-এর প্রথম Google Play রিলিজ।
-
-• সেগমেন্টেড ডাউনলোড, স্পিড বুস্ট ও রিজিউম
-• ব্যাকগ্রাউন্ডে ডাউনলোড, নোটিফিকেশনে অগ্রগতি
-• Wi-Fi only মোড ও চাইলে স্পিড লিমিট
-• যেকোনো অ্যাপ থেকে লিংক শেয়ার করুন, অথবা পেস্ট করুন
-• লাইট ও ডার্ক থিম
+• TikTok ভিডিও আবার ডাউনলোড হচ্ছে
+• নতুন: X (Twitter) পোস্টের ভিডিও ডাউনলোড
+• ভিডিও প্লেয়ারের লিংক থেকে আর ভাঙা ফাইল সেভ হয় না
+• কোনো সাইটে লগইন লাগলে পরিষ্কার করে জানায়
+• ভিডিওর নাম ঠিকভাবে দেখায়
+• ODM এখন বিনামূল্যে, বিজ্ঞাপনসহ
+• নতুন সংস্করণ এলে চালিয়ে যাওয়ার আগে আপডেট করতে বলে
 
 শুধু সেই কনটেন্ট ডাউনলোড করুন যা ডাউনলোড করার অধিকার আপনার আছে।
 </bn-BD>

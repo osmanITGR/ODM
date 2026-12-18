@@ -1,4 +1,4 @@
-# Release notes — ODM 1.4.0 (Google Play, first release)
+# Release notes — ODM 1.5.0 (Google Play)
 
 ## What's new (Play Console field, max 500 characters per language)
 
@@ -18,32 +18,47 @@ folder is already in that format:
 
 Select the whole file's contents and paste it into that one box. Play
 parses the tags itself; nothing else needs typing. Each language's text is
-under its 500-character limit (English ~330, Bengali ~750).
+under its 500-character limit.
 
 ## What this release actually contains
 
-Everything already on `main` plus the fixes made while testing the Play
-build on an emulator (see the git log — commits "Add a Google Play build of
-the Android app" through "Add Play Store screenshots..."):
+Changes since 1.4.0, the first Play release:
 
-- The Play-only manifest removes `REQUEST_INSTALL_PACKAGES`, the
-  self-updater, and YouTube downloading/links (`android/app/src/play/`)
-- Several real bugs fixed, not just Play-specific ones: a shared file link
-  (zip, image, installer) no longer throws a FormatException; a 404 is
-  reported as "not found" instead of "a web page"; a link already
-  downloading is no longer queued twice; a renamed re-download can no
-  longer inherit another download's resume data and finish corrupt;
-  notification icons are now monochrome; dark mode's system bars now match
-  the theme
+- **Video links:** TikTok downloads work again (its CDN answered 403 because
+  the page's session cookies were not sent with the video request). X
+  (Twitter) posts are read through the public embed API. A "video" URL that
+  actually serves a web page or an error is dropped, so a Vimeo player page
+  is no longer saved as the file. Instagram, Reddit and Vimeo explain that
+  they need a signed-in visitor or stream only in pieces. HTML entities in
+  titles (`&#x27;`, `&#xb7;`) are decoded.
+- **AdMob ads (Play build only):** a banner under the home screen, a native
+  card in the download list, an interstitial after queuing a download (at
+  most every 3 minutes), and an app open ad on returning after 30 seconds
+  away. Consent through Google's UMP where required, with "Ad privacy
+  choices" in Settings.
+- **Mandatory updates (Play build only):** when Play has a newer version,
+  the app starts Play's immediate update; if declined, it shows only an
+  "Update required" screen until the update is installed.
+- **Build:** Gradle 9.3.1 and AGP 9.1.1 for Flutter 3.50; Kotlin incremental
+  compilation turned off.
 
 ## File to upload
 
-`android/play-store/release/ODM-1.4.0-playstore.aab` — a copy of
-`android/build/app/outputs/bundle/release/app-release.aab`, built from the
-`play-store` branch, jarsigner-verified, confirmed free of
-`REQUEST_INSTALL_PACKAGES` and any `youtube` string in the manifest.
+`android/play-store/release/ODM-1.5.0-playstore.aab` — a copy of
+`android/build/app/outputs/bundle/release/app-release.aab` built by
+`tool\build_play.ps1`, signed with the release key, and confirmed free of
+`REQUEST_INSTALL_PACKAGES` and of Google's test AdMob App ID.
 
-versionCode 3 / versionName 1.4.0 (from `pubspec.yaml`: `version: 1.4.0+3`).
-If Play has already seen versionCode 3 from an earlier attempt, bump the
-`+3` in `pubspec.yaml` before rebuilding — Play refuses to accept a
-versionCode twice, even on a different track.
+versionCode 4 / versionName 1.5.0 (from `pubspec.yaml`: `version: 1.5.0+4`).
+Play refuses to accept a versionCode twice, even on a different track, so
+bump the `+4` before rebuilding if this one has already been uploaded.
+
+## Play Console before rollout
+
+- App content → Ads: "Yes, my app contains ads".
+- Data safety: add what the Google Mobile Ads SDK collects (see Google's
+  "Mobile Ads SDK data disclosure" page).
+- The privacy policy and terms on osmanit.online must be the versions in
+  this repo, which describe the ads and mandatory updates.
+- `https://www.osmanit.online/app-ads.txt` must contain
+  `google.com, pub-9074272156605285, DIRECT, f08c47fec0942fa0`.
