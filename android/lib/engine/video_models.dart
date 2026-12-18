@@ -93,6 +93,16 @@ class MediaInfo {
   final String? thumbnail;
   final String? uploader;
 
+  /// The same media with only [kept] as its formats.
+  MediaInfo withFormats(List<MediaFormat> kept) => MediaInfo(
+    title: title,
+    webpageUrl: webpageUrl,
+    formats: kept,
+    duration: duration,
+    thumbnail: thumbnail,
+    uploader: uploader,
+  );
+
   MediaFormat? bestComplete() {
     final candidates = formats.where((f) => f.isComplete).toList();
     if (candidates.isEmpty) return null;

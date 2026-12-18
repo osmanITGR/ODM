@@ -155,9 +155,29 @@ Future<MediaInfo> extract(
     return _extractYouTube(normalised, timeout: timeout);
   }
 
+  if (_isTwitterHost(host)) {
+    return _extractTwitter(normalised, timeout: timeout);
+  }
+
   final page = await _fetchPage(normalised, timeout: timeout);
-  final generic = _extractFromMarkup(normalised, page, host);
-  if (generic != null) return generic;
+  // A short link (vt.tiktok.com, fb.watch) is only identified once it has
+  // been followed, so the site is decided from where the page really is.
+  final pageHost = _hostOf(page.url.toString());
+
+  if (pageHost.contains('tiktok.com')) {
+    return _extractTikTok(page, timeout: timeout);
+  }
+
+  final generic = _extractFromMarkup(page.url.toString(), page.body, pageHost);
+  if (generic != null) {
+    // Pages often name URLs that are not the video itself: Vimeo's og:video
+    // is its HTML player, and some CDNs refuse a link without a session.
+    // Queuing either would save a web page, or stall at 0%, so only the ones
+    // that really serve media are kept.
+    final working = await _keepWorking(generic.formats, timeout: timeout);
+    if (working.isNotEmpty) return generic.withFormats(working);
+    throw ExtractorException(_noVideoMessage(pageHost), isUnsupported: true);
+  }
 
   // The page may itself be a redirect to a media file (many short links are).
   try {
@@ -180,8 +200,23 @@ String _noVideoMessage(String host) {
         'downloaded.';
   }
   if (host.contains('instagram')) {
-    return 'No video was found on this Instagram page. Private accounts '
-        'cannot be downloaded.';
+    return 'Instagram did not share the video in this post with ODM. '
+        'Instagram now hides most videos from anyone who is not signed in, '
+        'even on public accounts.';
+  }
+  if (host.contains('reddit') || host.contains('redd.it')) {
+    return 'Reddit now asks visitors to sign in before it shows a post, so '
+        'ODM cannot reach this video.';
+  }
+  if (host.contains('vimeo')) {
+    return 'Vimeo only streams this video in small pieces and does not offer '
+        'it as one file, so ODM cannot download it.';
+  }
+  if (host.contains('dailymotion') ||
+      host.contains('dai.ly') ||
+      host.contains('soundcloud')) {
+    return 'This site only streams its media in small pieces and does not '
+        'offer it as one file, so ODM cannot download it.';
   }
   return 'Could not find a downloadable video on this page. It may be '
       'private, region-locked, or the site may have changed.';
@@ -253,7 +288,36 @@ Future<MediaInfo> _directMediaInfo(
   );
 }
 
-Future<String> _fetchPage(
+/// A fetched page, with where it ended up and the cookies it handed out.
+class _Page {
+  _Page(this.body, this.url, this.cookies);
+
+  final String body;
+
+  /// The address after every redirect: a short link's real page.
+  final Uri url;
+
+  /// Session cookies set along the way. TikTok's video CDN refuses its own
+  /// playback URLs (403) unless they come back with the request.
+  final Map<String, String> cookies;
+
+  String get cookieHeader =>
+      cookies.entries.map((e) => '${e.key}=${e.value}').join('; ');
+}
+
+/// Whether two hosts belong to the same site, so a cookie set by one may be
+/// sent to the other on a redirect. A cookie never follows a redirect off to
+/// an unrelated site.
+bool _sameSite(String a, String b) {
+  String site(String host) {
+    final parts = host.split('.');
+    return parts.length <= 2 ? host : parts.sublist(parts.length - 2).join('.');
+  }
+
+  return site(a) == site(b);
+}
+
+Future<_Page> _fetchPage(
   String url, {
   required Duration timeout,
   Map<String, String> extraHeaders = const {},
@@ -262,17 +326,44 @@ Future<String> _fetchPage(
     ..connectionTimeout = timeout
     ..userAgent = _browserUa;
   try {
-    final request = await client.getUrl(Uri.parse(url)).timeout(timeout);
-    // Facebook serves two different pages for the same URL and decides which
-    // by how closely the request resembles a real browser. Without the image
-    // types in Accept it returns a ~460 KB shell with no playback URLs in it;
-    // with them, the full ~950 KB page. The rest of these headers are sent
-    // for the same reason — this set is what a desktop Chrome navigation
-    // actually looks like.
-    _browserHeaders.forEach(request.headers.set);
-    extraHeaders.forEach(request.headers.set);
+    var target = Uri.parse(url);
+    final cookies = <String, String>{};
+    HttpClientResponse response;
 
-    final response = await request.close().timeout(timeout);
+    // Redirects are followed here rather than by HttpClient, which would drop
+    // the cookies set by every hop but the last. A share link such as
+    // vt.tiktok.com sets the session on its way to the real page.
+    for (var hops = 0; ; hops++) {
+      final request = await client.getUrl(target).timeout(timeout);
+      request.followRedirects = false;
+      // Facebook serves two different pages for the same URL and decides
+      // which by how closely the request resembles a real browser. Without
+      // the image types in Accept it returns a ~460 KB shell with no playback
+      // URLs in it; with them, the full ~950 KB page. The rest of these
+      // headers are sent for the same reason — this set is what a desktop
+      // Chrome navigation actually looks like.
+      _browserHeaders.forEach(request.headers.set);
+      extraHeaders.forEach(request.headers.set);
+      if (cookies.isNotEmpty) {
+        request.headers.set(
+          'cookie',
+          cookies.entries.map((e) => '${e.key}=${e.value}').join('; '),
+        );
+      }
+
+      response = await request.close().timeout(timeout);
+      for (final cookie in response.cookies) {
+        cookies[cookie.name] = cookie.value;
+      }
+
+      final location = response.headers.value('location');
+      if (!response.isRedirect || location == null || hops >= 10) break;
+      await response.drain<void>().timeout(timeout, onTimeout: () {});
+      final next = target.resolve(location);
+      if (!_sameSite(target.host, next.host)) cookies.clear();
+      target = next;
+    }
+
     if (response.statusCode >= 400) {
       throw ExtractorException(
         'The page could not be opened (HTTP ${response.statusCode}). '
@@ -293,10 +384,11 @@ Future<String> _fetchPage(
     }
 
     // Lenient: one stray byte in a page should not lose the whole page.
-    return await response
+    final body = await response
         .transform(const Utf8Decoder(allowMalformed: true))
         .join()
         .timeout(timeout);
+    return _Page(body, target, cookies);
   } on SocketException {
     throw ExtractorException('No internet connection.');
   } finally {
@@ -471,13 +563,25 @@ String? _cleanUrl(String raw) {
   return url;
 }
 
+/// Decode HTML entities, numeric ones included: page titles arrive as
+/// "Don&#x27;t eat me" and "views &#xb7; reactions".
 String _unescapeHtml(String value) => value
-    .replaceAll('&amp;', '&')
+    .replaceAllMapped(RegExp(r'&#(x?)([0-9a-fA-F]+);'), (m) {
+      final code = int.tryParse(
+        m.group(2)!,
+        radix: m.group(1)!.isEmpty ? 10 : 16,
+      );
+      return (code == null || code > 0x10FFFF)
+          ? m.group(0)!
+          : String.fromCharCode(code);
+    })
     .replaceAll('&quot;', '"')
-    .replaceAll('&#39;', "'")
-    .replaceAll('&#039;', "'")
+    .replaceAll('&apos;', "'")
     .replaceAll('&lt;', '<')
-    .replaceAll('&gt;', '>');
+    .replaceAll('&gt;', '>')
+    .replaceAll('&nbsp;', ' ')
+    // Last, so "&amp;lt;" becomes "&lt;" and is not decoded twice.
+    .replaceAll('&amp;', '&');
 
 String _absolute(String base, String maybeRelative) {
   if (maybeRelative.startsWith('http')) return maybeRelative;
@@ -775,10 +879,384 @@ Future<bool> _streamOpens(
     request.headers.set('range', 'bytes=0-0');
     final response = await request.close().timeout(timeout);
     await response.drain<void>().timeout(timeout, onTimeout: () {});
-    return response.statusCode == 206 || response.statusCode == 200;
+    if (response.statusCode != 206 && response.statusCode != 200) {
+      return false;
+    }
+    // A player or login page answers 200 too; saved, it is a "video" that is
+    // really a few hundred KB of HTML.
+    final type = response.headers.contentType;
+    return type == null || !_isPageType(type);
   } on Exception {
     return false;
   }
+}
+
+/// The formats among [formats] whose URLs really serve media.
+///
+/// Checked together, a handful at most, so a page listing many renditions
+/// does not cost one round trip each in turn.
+Future<List<MediaFormat>> _keepWorking(
+  List<MediaFormat> formats, {
+  required Duration timeout,
+}) async {
+  final client = HttpClient()..connectionTimeout = timeout;
+  try {
+    final candidates = formats.take(8).toList();
+    final opens = await Future.wait(
+      candidates.map((f) => _streamOpens(client, f, timeout: timeout)),
+    );
+    return [
+      for (var i = 0; i < candidates.length; i++)
+        if (opens[i]) candidates[i],
+    ];
+  } finally {
+    client.close(force: true);
+  }
+}
+
+// -------------------------------------------------------------------------
+// TikTok
+// -------------------------------------------------------------------------
+
+/// Read a TikTok video page.
+///
+/// The page carries every rendition in its rehydration JSON. Their URLs are
+/// tied to the session the page was served in: fetched without that
+/// session's cookies, TikTok's CDN answers 403, which is why every TikTok
+/// download used to fail even though a URL had been found.
+Future<MediaInfo> _extractTikTok(
+  _Page page, {
+  required Duration timeout,
+}) async {
+  final path = page.url.path;
+  if (path.contains('/photo/')) {
+    throw ExtractorException(
+      'This TikTok is a photo post, not a video.',
+      isUnsupported: true,
+    );
+  }
+  if (!path.contains('/video/')) {
+    // A share link whose video is gone lands on TikTok's home page.
+    throw ExtractorException(
+      'This TikTok link did not lead to a video. It may have expired, or '
+      'the video may have been removed or made private.',
+    );
+  }
+
+  final headers = {
+    'Referer': page.url.toString(),
+    'User-Agent': _browserUa,
+    if (page.cookies.isNotEmpty) 'Cookie': page.cookieHeader,
+  };
+
+  final formats = <MediaFormat>[];
+  String? title;
+  String? thumbnail;
+  String? uploader;
+  Duration? duration;
+
+  final item = _tikTokItem(page.body);
+  if (item != null) {
+    final video = item['video'] as Map<String, dynamic>? ?? const {};
+    title = (item['desc'] as String?)?.trim();
+    final author = item['author'];
+    uploader = author is Map ? author['uniqueId'] as String? : null;
+    thumbnail = video['cover'] as String?;
+    final seconds = int.tryParse('${video['duration'] ?? ''}');
+    if (seconds != null && seconds > 0) duration = Duration(seconds: seconds);
+
+    final seen = <String>{};
+    void add(String? url, {int? width, int? height, int? size, String? codec}) {
+      if (url == null || !url.startsWith('http') || !seen.add(url)) return;
+      // TikTok's own host in the list is a redirect page, not the file.
+      if (Uri.tryParse(url)?.host == 'www.tiktok.com') return;
+      final short = (width != null && height != null)
+          ? math.min(width, height)
+          : height;
+      formats.add(
+        MediaFormat(
+          formatId: 'tt${formats.length}',
+          url: url,
+          ext: 'mp4',
+          label: short != null ? '${short}p (mp4)' : 'Video (mp4)',
+          height: short,
+          filesize: size,
+          vcodec: codec ?? 'h264',
+          acodec: 'aac',
+          headers: headers,
+        ),
+      );
+    }
+
+    // H.264 first: it plays everywhere. HEVC renditions are kept only for
+    // videos that have nothing else, since older phones cannot play them.
+    final renditions = (video['bitrateInfo'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    for (final wantH264 in [true, false]) {
+      if (!wantH264 && formats.isNotEmpty) break;
+      for (final rendition in renditions) {
+        final codec = '${rendition['CodecType'] ?? ''}'.toLowerCase();
+        if ((codec == 'h264') != wantH264) continue;
+        if (codec.contains('bytevc2')) continue; // TikTok's own, unplayable
+        final play = rendition['PlayAddr'] as Map<String, dynamic>? ?? {};
+        for (final url in (play['UrlList'] as List? ?? const [])) {
+          add(
+            '$url',
+            width: int.tryParse('${play['Width'] ?? ''}'),
+            height: int.tryParse('${play['Height'] ?? ''}'),
+            size: int.tryParse('${play['DataSize'] ?? ''}'),
+            codec: wantH264 ? 'h264' : 'hevc',
+          );
+        }
+      }
+    }
+    add(
+      video['playAddr'] as String?,
+      width: int.tryParse('${video['width'] ?? ''}'),
+      height: int.tryParse('${video['height'] ?? ''}'),
+    );
+  } else {
+    // Older page layout: the URLs are loose in a JSON blob.
+    final generic = _extractFromMarkup(page.url.toString(), page.body, '');
+    for (final f in generic?.formats ?? const <MediaFormat>[]) {
+      formats.add(
+        MediaFormat(
+          formatId: f.formatId,
+          url: f.url,
+          ext: f.ext,
+          label: f.label,
+          height: f.height,
+          vcodec: f.vcodec,
+          acodec: f.acodec,
+          headers: headers,
+        ),
+      );
+    }
+    title = _readTitle(page.body);
+    thumbnail = _readMeta(page.body, 'og:image');
+  }
+
+  // Biggest first at each height: the highest bitrate is the best copy.
+  formats.sort((a, b) {
+    final byHeight = (b.height ?? 0).compareTo(a.height ?? 0);
+    if (byHeight != 0) return byHeight;
+    return (b.filesize ?? 0).compareTo(a.filesize ?? 0);
+  });
+
+  final working = await _keepWorking(formats, timeout: timeout);
+  if (working.isEmpty) {
+    throw ExtractorException(
+      'TikTok did not let ODM download this video. It may be private, '
+      'age-restricted, or not available in your country.',
+    );
+  }
+
+  return MediaInfo(
+    title: safeTitle(
+      (title == null || title.isEmpty)
+          ? 'TikTok ${uploader ?? 'video'}'
+          : title,
+    ),
+    webpageUrl: page.url.toString(),
+    formats: working,
+    thumbnail: thumbnail,
+    uploader: uploader,
+    duration: duration,
+  );
+}
+
+/// The video's record from TikTok's rehydration JSON, or null when the page
+/// has none. Throws when TikTok says the video itself is unavailable.
+Map<String, dynamic>? _tikTokItem(String html) {
+  final match = RegExp(
+    r'<script[^>]+id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?)</script>',
+    dotAll: true,
+  ).firstMatch(html);
+  if (match == null) return null;
+
+  Map<String, dynamic> data;
+  try {
+    data = jsonDecode(match.group(1)!) as Map<String, dynamic>;
+  } on FormatException {
+    return null;
+  }
+  final scope = data['__DEFAULT_SCOPE__'] as Map<String, dynamic>? ?? {};
+  final detail = scope['webapp.video-detail'] as Map<String, dynamic>?;
+  if (detail == null) return null;
+
+  final item =
+      (detail['itemInfo'] as Map<String, dynamic>?)?['itemStruct']
+          as Map<String, dynamic>?;
+  if (item != null && item['video'] is Map) return item;
+
+  final status = int.tryParse('${detail['statusCode'] ?? ''}') ?? 0;
+  if (status != 0) {
+    throw ExtractorException(switch (status) {
+      10216 || 10222 => 'This TikTok video is private.',
+      10204 => 'This TikTok video was removed or does not exist.',
+      _ =>
+        'TikTok will not show this video (code $status). It may be '
+            'private, removed, or not available in your country.',
+    });
+  }
+  return null;
+}
+
+// -------------------------------------------------------------------------
+// X (Twitter)
+// -------------------------------------------------------------------------
+
+bool _isTwitterHost(String host) =>
+    host == 'x.com' ||
+    host.endsWith('.x.com') ||
+    host == 'twitter.com' ||
+    host.endsWith('.twitter.com');
+
+/// Read an X post's video through the embed API.
+///
+/// x.com itself is a script-only app with no media in its markup. The API
+/// behind embedded posts on other sites is public, and lists each video's
+/// MP4 renditions directly.
+Future<MediaInfo> _extractTwitter(
+  String url, {
+  required Duration timeout,
+}) async {
+  final id = RegExp(r'/status(?:es)?/(\d+)').firstMatch(url)?.group(1);
+  if (id == null) {
+    throw ExtractorException(
+      'That does not look like a link to an X post. Open the post itself '
+      'and share its link.',
+    );
+  }
+
+  final client = HttpClient()..connectionTimeout = timeout;
+  Map<String, dynamic> data;
+  try {
+    final request = await client
+        .getUrl(
+          Uri.https('cdn.syndication.twimg.com', '/tweet-result', {
+            'id': id,
+            'token': _twitterToken(id),
+            'lang': 'en',
+          }),
+        )
+        .timeout(timeout);
+    request.headers.set('user-agent', _browserUa);
+    final response = await request.close().timeout(timeout);
+    final body = await response
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .join()
+        .timeout(timeout);
+    if (response.statusCode == 404) {
+      throw ExtractorException(
+        'This X post was not found. It may have been deleted, or the account '
+        'may be protected.',
+      );
+    }
+    if (response.statusCode >= 400) {
+      throw ExtractorException(
+        'X refused the request (HTTP ${response.statusCode}). Try again in a '
+        'minute.',
+      );
+    }
+    data = jsonDecode(body) as Map<String, dynamic>;
+  } on SocketException {
+    throw ExtractorException('No internet connection.');
+  } on FormatException {
+    throw ExtractorException('X returned an unreadable response.');
+  } finally {
+    client.close(force: true);
+  }
+
+  if (data['__typename'] == 'TweetTombstone') {
+    throw ExtractorException(
+      'X hides this post from visitors who are not signed in, so ODM cannot '
+      'read it.',
+    );
+  }
+
+  // The video may be in the post itself or in the post it quotes.
+  final media = [
+    ...(data['mediaDetails'] as List? ?? const []),
+    ...((data['quoted_tweet'] as Map?)?['mediaDetails'] as List? ?? const []),
+  ].whereType<Map<String, dynamic>>();
+
+  final formats = <MediaFormat>[];
+  String? thumbnail;
+  Duration? duration;
+  for (final item in media) {
+    final info = item['video_info'] as Map<String, dynamic>?;
+    if (info == null) continue;
+    thumbnail ??= item['media_url_https'] as String?;
+    final millis = info['duration_millis'] as int?;
+    if (millis != null) duration ??= Duration(milliseconds: millis);
+
+    for (final variant
+        in (info['variants'] as List? ?? const [])
+            .whereType<Map<String, dynamic>>()) {
+      if (variant['content_type'] != 'video/mp4') continue; // skip HLS
+      final link = variant['url'] as String?;
+      if (link == null) continue;
+      final size = RegExp(r'/(\d+)x(\d+)/').firstMatch(link);
+      final height = size == null
+          ? null
+          : math.min(int.parse(size.group(1)!), int.parse(size.group(2)!));
+      final bitrate = variant['bitrate'] as int?;
+      formats.add(
+        MediaFormat(
+          formatId: 'x${formats.length}',
+          url: link,
+          ext: 'mp4',
+          label: height != null
+              ? '${height}p (mp4)'
+              : bitrate != null
+              ? '${(bitrate / 1000).round()}k (mp4)'
+              : 'Video (mp4)',
+          height: height,
+          vcodec: 'h264',
+          // Animated GIFs are silent; a real video carries AAC.
+          acodec: item['type'] == 'animated_gif' ? 'none' : 'aac',
+        ),
+      );
+    }
+    // One post can hold several videos; the first is the one people mean.
+    if (formats.isNotEmpty) break;
+  }
+
+  if (formats.isEmpty) {
+    throw ExtractorException('This X post has no video in it.');
+  }
+  formats.sort((a, b) => (b.height ?? 0).compareTo(a.height ?? 0));
+
+  final user = data['user'] as Map<String, dynamic>?;
+  final text = (data['text'] as String? ?? '')
+      .replaceAll(RegExp(r'https://t\.co/\S+'), '')
+      .trim();
+  return MediaInfo(
+    title: safeTitle(text.isNotEmpty ? _unescapeHtml(text) : 'X video $id'),
+    webpageUrl: 'https://x.com/i/status/$id',
+    formats: formats,
+    thumbnail: thumbnail,
+    uploader: user?['screen_name'] as String?,
+    duration: duration,
+  );
+}
+
+/// The token the embed API asks for, as X's own embed script derives it:
+/// `((id / 1e15) * PI).toString(36)` with every '0' and '.' removed.
+String _twitterToken(String id) {
+  final value = (double.parse(id) / 1e15) * math.pi;
+  final whole = value.floor();
+  final digits = StringBuffer(whole.toRadixString(36));
+  var fraction = value - whole;
+  for (var i = 0; i < 11 && fraction > 0; i++) {
+    fraction *= 36;
+    final digit = fraction.floor();
+    digits.write(digit.toRadixString(36));
+    fraction -= digit;
+  }
+  return digits.toString().replaceAll('0', '');
 }
 
 /// Turn a player response's streamingData into the formats ODM can use.
