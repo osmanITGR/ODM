@@ -52,3 +52,7 @@ android/play-store/release/*.aab
 
 # Microsoft Store package is rebuilt from source; do not commit the binary
 release/microsoft-store/package/*.msix
+
+# Personal files kept in this folder that are not part of ODM
+build_full_excel.py
+*Career_Planning_*.xlsx
