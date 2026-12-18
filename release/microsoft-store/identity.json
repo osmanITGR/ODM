@@ -1,6 +1,6 @@
 {
-  "Name": "REPLACE.Package.Identity.Name",
-  "Publisher": "CN=REPLACE-Package-Identity-Publisher",
-  "PublisherDisplayName": "REPLACE PublisherDisplayName",
+  "Name": "OsmanIT.ODM",
+  "Publisher": "CN=60AA8CEE-79CA-484A-B1FC-AB33BDEC7179",
+  "PublisherDisplayName": "OsmanIT",
   "DisplayName": "ODM"
 }

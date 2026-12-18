@@ -11,7 +11,7 @@ Partner Center product: **ODM** (Store ID `9NF20ZRNLN9Z`)
 | `listing/certification-notes.md` | runFullTrust-এর কারণ ও testing notes |
 | `screenshots/` | ৪টা ডেস্কটপ স্ক্রিনশট (1920×1080) |
 | `graphics/` | Store logo: tile icon, box art, poster art |
-| `policy/privacy-windows.html` | Windows অ্যাপের privacy policy (ওয়েবসাইটে তুলতে হবে) |
+| `policy/privacy.html` | Android + Windows + extension-এর privacy policy (ওয়েবসাইটে তুলতে হবে) |
 | `assets/` | package-এর ভেতরের আইকন (স্ক্রিপ্ট ব্যবহার করে) |
 | `edge-addon/` | ঐচ্ছিক: ব্রাউজার এক্সটেনশন Edge Add-ons-এ দেওয়ার ফাইল |
 | `tools/` | manifest, PyInstaller spec, আইকন ও স্ক্রিনশট বানানোর স্ক্রিপ্ট |
@@ -39,9 +39,11 @@ powershell -ExecutionPolicy Bypass -File release\microsoft-store\build-msix.ps1 
 Package **unsigned** — এটাই ঠিক, Store নিজে sign করে। তাই ডাবল-ক্লিকে ইনস্টল হবে না।
 
 ### খ) Privacy policy ওয়েবসাইটে তুলুন
-`policy/privacy-windows.html` → cPanel → `public_html`। ঠিকানা হবে
-`https://www.osmanit.online/privacy-windows.html` — ব্রাউজারে খুলে দেখে নিন।
-(Android-এর `privacy.html` আলাদা, ওটা বদলাবেন না।)
+`policy/privacy.html` → cPanel → File Manager → `public_html`-এর পুরনো `privacy.html`-এর
+জায়গায় আপলোড করুন (আগে পুরনোটা `privacy-old.html` নামে কপি করে রাখুন)। ঠিকানা:
+`https://www.osmanit.online/privacy.html` — Play আর Microsoft Store দুই জায়গায় এটাই।
+ব্রাউজারে খুলে দেখুন "ODM for Windows" অংশ দেখাচ্ছে কি না।
+`android/play-store/privacy.html` এই ফাইলেরই কপি; বদলালে দুটোই বদলাবেন।
 
 ---
 

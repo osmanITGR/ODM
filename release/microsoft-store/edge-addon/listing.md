@@ -6,7 +6,7 @@ https://partner.microsoft.com/dashboard/microsoftedge
 - Package: `odm-extension.zip`
 - Logo: `logo-300x300.png`
 - Category: Productivity
-- Privacy policy: অ্যাপেরটাই (`policy/privacy-windows.html`-এর ওয়েব ঠিকানা)
+- Privacy policy: অ্যাপেরটাই (`policy/privacy.html`-এর ওয়েব ঠিকানা)
 
 ## Description
 ```
