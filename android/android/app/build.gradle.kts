@@ -71,6 +71,10 @@ android {
         // Debug builds show Google's test ads only; see lib/services/ads.dart.
         debug {
             manifestPlaceholders["admobAppId"] = admobTestAppId
+            // Installs beside the Play or GitHub copy instead of replacing
+            // it: a different signing key would otherwise force an uninstall
+            // that wipes the user's download list.
+            applicationIdSuffix = ".debug"
         }
         release {
             signingConfig = if (keystorePropertiesFile.exists()) {
