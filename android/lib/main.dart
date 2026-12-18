@@ -9,10 +9,13 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'services/ads.dart';
 import 'services/app_controller.dart';
 import 'services/incoming_links.dart';
+import 'services/play_update.dart';
 import 'services/storage.dart';
 import 'store_build.dart';
+import 'ui/force_update_screen.dart';
 import 'ui/home_screen.dart';
 import 'ui/theme.dart';
 
@@ -37,12 +40,39 @@ class _OdmAppState extends State<OdmApp> with WidgetsBindingObserver {
   final _homeKey = GlobalKey<HomeScreenState>();
   StreamSubscription<String>? _sharing;
 
+  /// True while Play has a newer version that is not installed yet. The app
+  /// then shows only the update screen; see services/play_update.dart.
+  bool _updateRequired = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.controller.settings.addListener(_onSettingsChanged);
     _listenForSharedLinks();
+    // After the first frame, so Play's update screen or a consent form
+    // (EEA/UK only) opens over the app rather than over a blank launch
+    // screen. The update comes first: no point asking about ads in a version
+    // the user is about to replace.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _enforcePlayUpdate();
+      if (!_updateRequired) unawaited(Ads.instance.start());
+    });
+  }
+
+  /// Block the app if Google Play has a newer version, and start Play's
+  /// update straight away.
+  Future<void> _enforcePlayUpdate() async {
+    if (!PlayUpdate.enabled) return;
+    final required = await PlayUpdate.check() == PlayUpdateStatus.required;
+    if (!mounted) return;
+    if (required != _updateRequired) setState(() => _updateRequired = required);
+    if (!required) return;
+
+    // Play restarts the app to install; save the queue first so unfinished
+    // downloads pick up again in the new version.
+    await widget.controller.manager.persist();
+    await PlayUpdate.install();
   }
 
   void _onSettingsChanged() {
@@ -69,6 +99,7 @@ class _OdmAppState extends State<OdmApp> with WidgetsBindingObserver {
   }
 
   void _handleLink(String url) {
+    Ads.instance.noteLinkArrived();
     // The home screen may not be mounted yet on a cold share-launch.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _homeKey.currentState?.openWithUrl(url);
@@ -83,6 +114,25 @@ class _OdmAppState extends State<OdmApp> with WidgetsBindingObserver {
         state == AppLifecycleState.detached) {
       unawaited(widget.controller.manager.persist());
     }
+    if (state == AppLifecycleState.paused) Ads.instance.onBackground();
+    if (state == AppLifecycleState.resumed) unawaited(_onResumed());
+  }
+
+  Future<void> _onResumed() async {
+    // Re-checked on every return: an update published while ODM sat in the
+    // background, or a Play update screen the user backed out of, is caught
+    // here and not only at the next cold start.
+    if (_updateRequired || PlayUpdate.enabled) {
+      final wasRequired = _updateRequired;
+      final required = await PlayUpdate.check() == PlayUpdateStatus.required;
+      if (!mounted) return;
+      if (required != _updateRequired) {
+        setState(() => _updateRequired = required);
+      }
+      if (required) return; // no ads over the update screen
+      if (wasRequired) unawaited(Ads.instance.start());
+    }
+    await Ads.instance.onForeground();
   }
 
   @override
@@ -120,7 +170,9 @@ class _OdmAppState extends State<OdmApp> with WidgetsBindingObserver {
           child: child!,
         );
       },
-      home: HomeScreen(key: _homeKey, controller: widget.controller),
+      home: _updateRequired
+          ? const ForceUpdateScreen()
+          : HomeScreen(key: _homeKey, controller: widget.controller),
     );
   }
 }

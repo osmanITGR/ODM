@@ -9,9 +9,11 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../engine/models.dart';
 import '../engine/rate_limiter.dart';
 import '../engine/task.dart';
+import '../services/ads.dart';
 import '../services/app_controller.dart';
 import '../services/updater.dart';
 import '../store_build.dart';
+import 'ad_widgets.dart';
 import 'add_download_sheet.dart';
 import 'download_tile.dart';
 import 'settings_screen.dart';
@@ -88,10 +90,17 @@ class HomeScreenState extends State<HomeScreen> {
     };
   }
 
+  /// Where the native ad card sits in the list: after the third download,
+  /// or after the last one when there are fewer.
+  static const int _nativeAdAfter = 3;
+
   @override
   Widget build(BuildContext context) {
     final tasks = _visible;
     final (active, speed) = widget.controller.totals;
+    final nativeAt = Ads.enabled
+        ? (tasks.length < _nativeAdAfter ? tasks.length : _nativeAdAfter)
+        : null;
 
     return Scaffold(
       appBar: AppBar(
@@ -129,10 +138,16 @@ class HomeScreenState extends State<HomeScreen> {
           ? _EmptyState(filter: _filter)
           : ListView.separated(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
-              itemCount: tasks.length,
+              itemCount: tasks.length + (nativeAt == null ? 0 : 1),
               separatorBuilder: (_, _) => const SizedBox(height: 8),
               itemBuilder: (context, index) {
-                final task = tasks[index];
+                if (index == nativeAt) {
+                  return const NativeAdCard(key: ValueKey('native-ad'));
+                }
+                final task =
+                    tasks[nativeAt != null && index > nativeAt
+                        ? index - 1
+                        : index];
                 return DownloadTile(
                   key: ValueKey(task.id),
                   task: task,
@@ -143,6 +158,7 @@ class HomeScreenState extends State<HomeScreen> {
                 );
               },
             ),
+      bottomNavigationBar: Ads.enabled ? const BottomBannerAd() : null,
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => showAddDownloadSheet(context, widget.controller),
         icon: const Icon(Icons.add),

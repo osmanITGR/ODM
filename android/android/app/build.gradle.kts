@@ -15,6 +15,13 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
+// AdMob App ID: AdMob → Apps → ODM → App settings. It has a "~" in it; the
+// IDs with a "/" are ad units, which live in lib/services/ads.dart.
+// Debug builds use Google's test App ID instead, and tool/build_play.ps1
+// refuses to produce a Play bundle that carries the test one.
+val admobTestAppId = "ca-app-pub-3940256099942544~3347511713"
+val admobAppId = "ca-app-pub-9074272156605285~5675060438"
+
 android {
     namespace = "com.osmanit.odm"
     // receive_sharing_intent compiles against 37; the plugin with the highest
@@ -38,6 +45,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["admobAppId"] = admobAppId
     }
 
     // The Google Play build drops the self-updater's install permission and
@@ -60,6 +68,10 @@ android {
     }
 
     buildTypes {
+        // Debug builds show Google's test ads only; see lib/services/ads.dart.
+        debug {
+            manifestPlaceholders["admobAppId"] = admobTestAppId
+        }
         release {
             signingConfig = if (keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")

@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import '../engine/extractor.dart';
 import '../engine/rate_limiter.dart';
 import '../engine/video_models.dart';
+import '../services/ads.dart';
 import '../services/app_controller.dart';
 
 Future<void> showAddDownloadSheet(
@@ -163,6 +164,8 @@ class _AddDownloadSheetState extends State<_AddDownloadSheet> {
         content: Text(duplicate ? 'Already in the queue' : 'Added to queue'),
       ),
     );
+    // The natural pause after a task is handed off; rate-limited inside.
+    if (!duplicate) Ads.instance.afterDownloadQueued();
   }
 
   @override

@@ -6,6 +6,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../engine/rate_limiter.dart';
+import '../services/ads.dart';
 import '../services/app_controller.dart';
 import '../services/updater.dart';
 import '../store_build.dart';
@@ -211,6 +212,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Uri.parse('https://www.osmanit.online/privacy.html'),
               mode: LaunchMode.externalApplication,
             ),
+          ),
+
+          // AdMob's consent rules: users who were asked for ad consent (EEA,
+          // UK) must be able to change their answer later.
+          ListenableBuilder(
+            listenable: Ads.instance,
+            builder: (context, _) => Ads.instance.privacyOptionsRequired
+                ? ListTile(
+                    leading: const Icon(Icons.ads_click_outlined),
+                    title: const Text('Ad privacy choices'),
+                    subtitle: const Text(
+                      'Change whether ads may use your data',
+                    ),
+                    onTap: Ads.instance.showPrivacyOptions,
+                  )
+                : const SizedBox.shrink(),
           ),
 
           Padding(

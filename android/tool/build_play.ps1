@@ -17,5 +17,9 @@ if (Select-String -Path $manifest -Pattern 'REQUEST_INSTALL_PACKAGES' -Quiet) {
 if (-not (Select-String -Path $manifest -Pattern 'STORE_BUILD' -Quiet)) {
     throw "$manifest has no STORE_BUILD flag - this is not a Play build."
 }
+# Google's test App ID serves no paying ads; shipping it earns nothing.
+if (Select-String -Path $manifest -Pattern 'ca-app-pub-3940256099942544' -Quiet) {
+    throw "$manifest still uses Google's test AdMob App ID - set admobAppId in android/app/build.gradle.kts."
+}
 Write-Host 'Manifest check passed: no REQUEST_INSTALL_PACKAGES, STORE_BUILD set.'
 Write-Host 'Upload: build\app\outputs\bundle\release\app-release.aab'

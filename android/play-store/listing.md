@@ -20,7 +20,7 @@ ODM - Osman Download Manager
 
 ### Short description
 ```
-Fast download manager: parallel parts, resume, background downloads. No ads.
+Fast download manager: parallel parts, resume, background downloads.
 ```
 
 ### Full description
@@ -44,7 +44,7 @@ EASY TO START
 • For web pages with video, ODM finds the video and lets you choose the quality. Separate video and audio are joined into one file without re-encoding.
 
 SIMPLE AND PRIVATE
-• No ads, no account, no tracking.
+• No account needed. Free, supported by ads.
 • Files are saved to Download/ODM, where your gallery and file manager can find them.
 • Light and dark theme.
 
@@ -64,7 +64,7 @@ ODM - Osman Download Manager
 
 ### Short description
 ```
-দ্রুত ডাউনলোড ম্যানেজার: ভাগে ভাগে ডাউনলোড, রিজিউম, ব্যাকগ্রাউন্ড। বিজ্ঞাপন নেই।
+দ্রুত ডাউনলোড ম্যানেজার: ভাগে ভাগে ডাউনলোড, রিজিউম, ব্যাকগ্রাউন্ড।
 ```
 
 ### Full description
@@ -88,7 +88,7 @@ ODM একটি দ্রুত ও সহজ ডাউনলোড ম্য�
 • ভিডিও আছে এমন ওয়েব পেজ থেকে ODM ভিডিও খুঁজে বের করে, কোয়ালিটি বাছাই করতে দেয়। আলাদা ভিডিও আর অডিও কোয়ালিটি না কমিয়ে একটি ফাইলে জোড়া লাগে।
 
 সহজ ও নিরাপদ
-• কোনো বিজ্ঞাপন, অ্যাকাউন্ট বা ট্র্যাকিং নেই।
+• কোনো অ্যাকাউন্ট লাগে না। বিনামূল্যে, বিজ্ঞাপনসহ।
 • ফাইল সেভ হয় Download/ODM ফোল্ডারে, গ্যালারি ও ফাইল ম্যানেজারে পাওয়া যায়।
 • লাইট ও ডার্ক থিম।
 
