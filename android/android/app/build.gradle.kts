@@ -88,6 +88,15 @@ android {
             // Lets Play symbolicate native crashes from the bundle.
             ndk.debugSymbolLevel = "SYMBOL_TABLE"
 
+            // -Prtest: install a shrunk release build beside the real app to
+            // smoke-test it on a phone. Debug builds skip R8, so only a
+            // release build shows what R8 broke (1.5.0 crashed at launch).
+            // Pair it with --dart-define=ODM_TEST_ADS=true so it shows test ads.
+            if (project.hasProperty("rtest")) {
+                applicationIdSuffix = ".rtest"
+                manifestPlaceholders["admobAppId"] = admobTestAppId
+            }
+
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

@@ -61,7 +61,12 @@ class Ads extends ChangeNotifier {
   /// Whether this build shows ads at all. See the library comment.
   static bool get enabled => kDebugMode || (kReleaseMode && storeBuild);
 
-  AdUnits get units => kReleaseMode ? _liveUnits : _testUnits;
+  AdUnits get units => kReleaseMode && !_forceTestAds ? _liveUnits : _testUnits;
+
+  /// `--dart-define=ODM_TEST_ADS=true`: test ads in a release build, for
+  /// smoke-testing a shrunk build on a phone (Gradle's -Prtest also swaps in
+  /// the test App ID). Never set for a bundle that goes to Play.
+  static const bool _forceTestAds = bool.fromEnvironment('ODM_TEST_ADS');
 
   /// Minimum gap between two interstitials.
   static const Duration _interstitialGap = Duration(minutes: 3);
