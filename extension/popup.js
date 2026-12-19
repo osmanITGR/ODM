@@ -2,6 +2,8 @@ const statusEl = document.getElementById("status");
 const tokenEl = document.getElementById("token");
 const enabledEl = document.getElementById("enabled");
 const savedEl = document.getElementById("saved");
+const videoButtonEl = document.getElementById("videoButton");
+const shareLoginEl = document.getElementById("shareLogin");
 
 // Opening popup.html straight from disk is an easy mistake: the page renders
 // normally, but chrome.storage and chrome.runtime do not exist outside an
@@ -24,12 +26,21 @@ function showNotInstalled() {
   document.getElementById("recheck").disabled = true;
   tokenEl.disabled = true;
   enabledEl.disabled = true;
+  videoButtonEl.disabled = true;
+  shareLoginEl.disabled = true;
 }
 
 async function load() {
-  const stored = await chrome.storage.local.get({ token: "", enabled: true });
+  const stored = await chrome.storage.local.get({
+    token: "",
+    enabled: true,
+    videoButton: true,
+    shareLogin: true,
+  });
   tokenEl.value = stored.token;
   enabledEl.checked = stored.enabled;
+  videoButtonEl.checked = stored.videoButton;
+  shareLoginEl.checked = stored.shareLogin;
 }
 
 function ping() {
@@ -72,6 +83,16 @@ document.getElementById("recheck").addEventListener("click", ping);
 enabledEl.addEventListener("change", async () => {
   if (!INSTALLED) return;
   await chrome.storage.local.set({ enabled: enabledEl.checked });
+});
+
+videoButtonEl.addEventListener("change", async () => {
+  if (!INSTALLED) return;
+  await chrome.storage.local.set({ videoButton: videoButtonEl.checked });
+});
+
+shareLoginEl.addEventListener("change", async () => {
+  if (!INSTALLED) return;
+  await chrome.storage.local.set({ shareLogin: shareLoginEl.checked });
 });
 
 if (INSTALLED) {

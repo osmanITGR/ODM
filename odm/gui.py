@@ -470,14 +470,17 @@ class App(ctk.CTk):
         else:
             self.manager.add(url)
 
-    def _resolve_video(self, url: str) -> None:
-        self.summary_label.configure(text="Reading video page...")
+    def _resolve_video(self, url: str, cookies: list[dict] | None = None) -> None:
+        self.summary_label.configure(
+            text="Reading video page with your browser login..." if cookies
+            else "Reading video page..."
+        )
 
         def task():
             from . import video as video_mod
 
             try:
-                info = video_mod.extract(url)
+                info = video_mod.extract(url, cookies=cookies)
             except Exception as exc:
                 self.after(0, lambda e=str(exc): self._video_failed(url, e))
                 return
@@ -512,7 +515,8 @@ class App(ctk.CTk):
         """
         lowered = message.lower()
         if "logged-in" in lowered or "log in" in lowered or "private" in lowered:
-            return "This video needs a login - it cannot be downloaded"
+            return ("This video needs a login - open it in your browser while signed in "
+                    "and press the ODM button on the video")
         if "not found" in lowered or "404" in lowered or "unavailable" in lowered:
             return "This video no longer exists or was removed"
         if "drm" in lowered or "protected" in lowered:
@@ -624,12 +628,45 @@ class App(ctk.CTk):
             except Exception:
                 pass
 
-    def _bridge_download(self, url: str, filename: str | None) -> None:
+    def _bridge_download(
+        self, url: str, filename: str | None, cookies: list[dict] | None = None
+    ) -> None:
+        """Take a link from the browser extension (runs on the bridge thread).
+
+        A video page goes through the extractor and the quality picker, like
+        IDM's "Download this video" button, using the browser's cookies for
+        that page so a video the user can watch signed in can also be saved.
+        Raising here sends the message back to the extension, which shows it.
+        """
         if store.is_blocked(url):
             self.after(0, lambda: self.summary_label.configure(
                 text=store.UNSUPPORTED_MESSAGE))
+            raise ValueError(store.UNSUPPORTED_MESSAGE)
+
+        from . import video as video_mod
+
+        # Cookies only come with the extension's video button, so that is a
+        # video request even on a site the quick check does not recognise.
+        wants_video = cookies or video_mod.is_media_page(url)
+        if not filename and video_mod.available() and wants_video:
+            def show():
+                self._bring_to_front()
+                self._resolve_video(url, cookies)
+
+            self.after(0, show)
             return
         self.after(0, lambda: self.manager.add(url, filename=filename))
+
+    def _bring_to_front(self) -> None:
+        """Surface the window, so the quality picker is not hidden behind the browser."""
+        try:
+            self.deiconify()
+            self.lift()
+            self.attributes("-topmost", True)
+            self.after(300, lambda: self.attributes("-topmost", False))
+            self.focus_force()
+        except tk.TclError:
+            pass
 
     # updates ----------------------------------------------------------
 

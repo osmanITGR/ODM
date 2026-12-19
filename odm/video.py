@@ -176,8 +176,63 @@ def _safe_title(raw: str) -> str:
     return (cleaned or "video")[:120]
 
 
-def extract(url: str, timeout: float = 30.0) -> MediaInfo:
-    """Resolve a page URL into its media formats without downloading."""
+def cookie_lines(cookies: list[dict]) -> str:
+    """Render browser cookies (as the bridge cleaned them) in Netscape format.
+
+    Session cookies carry no expiry; yt-dlp loads the file with expired and
+    discardable entries kept, so 0 is fine for them.
+    """
+    lines = ["# Netscape HTTP Cookie File", ""]
+    for c in cookies:
+        domain = c["domain"]
+        if c.get("host_only"):
+            domain = domain.lstrip(".")
+            subdomains = "FALSE"
+        else:
+            domain = "." + domain.lstrip(".")
+            subdomains = "TRUE"
+        if c.get("http_only"):
+            domain = "#HttpOnly_" + domain
+        lines.append("\t".join((
+            domain,
+            subdomains,
+            c.get("path") or "/",
+            "TRUE" if c.get("secure") else "FALSE",
+            str(int(c.get("expires") or 0)),
+            c["name"],
+            c.get("value", ""),
+        )))
+    return "\n".join(lines) + "\n"
+
+
+def _write_cookie_file(cookies: list[dict]) -> str:
+    """Write cookies to a file only this user can read, and return its path.
+
+    These are live login cookies, so the file is created private (mkstemp
+    opens it 0600) and the caller deletes it as soon as extraction is done.
+    """
+    import os
+    import tempfile
+
+    fd, path = tempfile.mkstemp(prefix="odm-cookies-", suffix=".txt")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(cookie_lines(cookies))
+    except Exception:
+        os.unlink(path)
+        raise
+    return path
+
+
+def extract(url: str, timeout: float = 30.0, cookies: list[dict] | None = None) -> MediaInfo:
+    """Resolve a page URL into its media formats without downloading.
+
+    `cookies` are the browser's own cookies for the page, sent by the
+    extension. With them, a video that needs a login (age-restricted,
+    members-only, private to friends) is read as the signed-in user, the way
+    IDM does it. They are never logged or kept: the file holding them is
+    removed before this returns.
+    """
     try:
         import yt_dlp
     except ImportError as exc:
@@ -191,8 +246,20 @@ def extract(url: str, timeout: float = 30.0) -> MediaInfo:
         "socket_timeout": timeout,
     }
 
-    with yt_dlp.YoutubeDL(options) as ydl:
-        data = ydl.extract_info(url, download=False)
+    cookie_path = _write_cookie_file(cookies) if cookies else None
+    if cookie_path:
+        options["cookiefile"] = cookie_path
+    try:
+        with yt_dlp.YoutubeDL(options) as ydl:
+            data = ydl.extract_info(url, download=False)
+    finally:
+        if cookie_path:
+            import os
+
+            try:
+                os.unlink(cookie_path)
+            except OSError:
+                pass
 
     if data.get("_type") == "playlist" and data.get("entries"):
         data = data["entries"][0]

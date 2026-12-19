@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import os
 import sys
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -13,6 +16,8 @@ from odm.video import (
     MediaInfo,
     _codec,
     _height_from_name,
+    cookie_lines,
+    extract,
     suggested_filename,
 )
 
@@ -154,6 +159,91 @@ class TestHeightFromName(unittest.TestCase):
                          _height_from_name("hd", ""), "unknown", "unknown")
         chosen = info([sd, hd]).plan().video
         self.assertEqual(chosen.format_id, "hd")
+
+
+def _cookie(**over):
+    base = {"name": "SID", "value": "v", "domain": ".youtube.com", "path": "/",
+            "expires": 1999999999, "secure": True, "host_only": False, "http_only": False}
+    base.update(over)
+    return base
+
+
+class TestCookieFile(unittest.TestCase):
+    def test_netscape_line_layout(self):
+        text = cookie_lines([_cookie()])
+        self.assertTrue(text.startswith("# Netscape HTTP Cookie File"))
+        self.assertIn(".youtube.com\tTRUE\t/\tTRUE\t1999999999\tSID\tv", text)
+
+    def test_host_only_cookie_does_not_cover_subdomains(self):
+        line = cookie_lines([_cookie(domain="www.youtube.com", host_only=True)]).splitlines()[-1]
+        self.assertTrue(line.startswith("www.youtube.com\tFALSE\t"))
+
+    def test_http_only_prefix(self):
+        line = cookie_lines([_cookie(http_only=True)]).splitlines()[-1]
+        self.assertTrue(line.startswith("#HttpOnly_.youtube.com\t"))
+
+    def test_session_cookie_has_zero_expiry(self):
+        line = cookie_lines([_cookie(expires=0)]).splitlines()[-1]
+        self.assertEqual(line.split("\t")[4], "0")
+
+    def test_yt_dlp_reads_the_file(self):
+        try:
+            from yt_dlp.cookies import YoutubeDLCookieJar
+        except ImportError:
+            self.skipTest("yt-dlp not installed")
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "c.txt"
+            path.write_text(cookie_lines([_cookie(http_only=True), _cookie(name="S", expires=0)]))
+            jar = YoutubeDLCookieJar(str(path))
+            jar.load()
+            self.assertEqual(sorted(c.name for c in jar), ["S", "SID"])
+
+
+class TestExtractWithCookies(unittest.TestCase):
+    """extract() hands yt-dlp a cookie file and removes it afterwards."""
+
+    def _fake_yt_dlp(self, seen, fail=False):
+        class FakeYDL:
+            def __init__(self, options):
+                self.options = options
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def extract_info(self, url, download=False):
+                path = self.options.get("cookiefile")
+                seen["path"] = path
+                seen["text"] = Path(path).read_text() if path else None
+                if fail:
+                    raise RuntimeError("Sign in to confirm your age")
+                return {"title": "Clip", "formats": []}
+
+        return types.SimpleNamespace(YoutubeDL=FakeYDL)
+
+    def test_cookie_file_is_used_then_deleted(self):
+        seen = {}
+        with mock.patch.dict(sys.modules, {"yt_dlp": self._fake_yt_dlp(seen)}):
+            extract("https://www.youtube.com/watch?v=abc", cookies=[_cookie()])
+        self.assertIn("\tSID\tv", seen["text"])
+        self.assertFalse(os.path.exists(seen["path"]))
+
+    def test_cookie_file_is_deleted_when_extraction_fails(self):
+        seen = {}
+        with mock.patch.dict(sys.modules, {"yt_dlp": self._fake_yt_dlp(seen, fail=True)}):
+            with self.assertRaises(RuntimeError):
+                extract("https://www.youtube.com/watch?v=abc", cookies=[_cookie()])
+        self.assertFalse(os.path.exists(seen["path"]))
+
+    def test_no_cookies_means_no_cookie_file(self):
+        seen = {}
+        with mock.patch.dict(sys.modules, {"yt_dlp": self._fake_yt_dlp(seen)}):
+            extract("https://vimeo.com/1")
+        self.assertIsNone(seen["path"])
 
 
 if __name__ == "__main__":

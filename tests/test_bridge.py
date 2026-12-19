@@ -84,6 +84,66 @@ class TestBridge(unittest.TestCase):
                                  token=self.bridge.token, path="/wat")
         self.assertEqual(status, 404)
 
+    # browser cookies --------------------------------------------------
+
+    def _with_cookies(self, cookies):
+        got = []
+        self.bridge.on_download = lambda url, name, cookies=None: got.append((url, name, cookies))
+        status, _, _ = self.post(
+            {"url": "https://www.youtube.com/watch?v=abc", "cookies": cookies},
+            token=self.bridge.token,
+        )
+        return status, got
+
+    def test_cookies_are_passed_to_the_app(self):
+        status, got = self._with_cookies([
+            {"name": "SID", "value": "v1", "domain": ".youtube.com", "path": "/",
+             "secure": True, "httpOnly": True, "hostOnly": False, "expirationDate": 1999999999.5},
+        ])
+        self.assertEqual(status, 200)
+        (url, name, cookies), = got
+        self.assertEqual(cookies, [{
+            "name": "SID", "value": "v1", "domain": ".youtube.com", "path": "/",
+            "expires": 1999999999, "secure": True, "host_only": False, "http_only": True,
+        }])
+
+    def test_a_cookie_with_a_tab_or_newline_is_dropped(self):
+        # Either would forge extra lines in the tab-separated cookie file.
+        status, got = self._with_cookies([
+            {"name": "ok", "value": "1", "domain": "x.com"},
+            {"name": "bad", "value": "1\tFALSE", "domain": "x.com"},
+            {"name": "bad2", "value": "1\nevil.com", "domain": "x.com"},
+        ])
+        self.assertEqual(status, 200)
+        self.assertEqual([c["name"] for c in got[0][2]], ["ok"])
+
+    def test_malformed_cookies_are_rejected(self):
+        for bad in ("SID=1", [1, 2], [{"name": 5, "domain": "x.com"}], [{}] * 401):
+            status, got = self._with_cookies(bad)
+            self.assertEqual(status, 400, bad)
+            self.assertEqual(got, [])
+
+    def test_no_cookies_keeps_the_two_argument_call(self):
+        # Older handlers take (url, filename) only.
+        status, _, _ = self.post(
+            {"url": "https://x.test/a.zip", "cookies": []}, token=self.bridge.token
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(self.queued, [("https://x.test/a.zip", None)])
+
+    def test_a_handler_error_reaches_the_extension(self):
+        def refuse(url, name):
+            raise ValueError("This site is not supported")
+
+        self.bridge.on_download = refuse
+        status, body, _ = self.post({"url": "https://x.test/a"}, token=self.bridge.token)
+        self.assertEqual(status, 500)
+        self.assertIn("not supported", body["error"])
+
+    def test_a_body_that_is_not_an_object_is_rejected(self):
+        status, _, _ = self.post(["https://x.test/a.zip"], token=self.bridge.token)
+        self.assertEqual(status, 400)
+
     # cors -------------------------------------------------------------
 
     def test_extension_origin_gets_cors_header(self):

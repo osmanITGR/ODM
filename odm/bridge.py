@@ -19,6 +19,51 @@ DEFAULT_PORT = 47653
 # Only these origins may call the bridge; browsers enforce this via CORS.
 ALLOWED_ORIGIN_SCHEMES = ("chrome-extension://", "moz-extension://")
 
+# A page's own cookies run to a few dozen; these caps only stop a runaway
+# request from becoming a memory problem.
+MAX_BODY = 256 * 1024
+MAX_COOKIES = 400
+_COOKIE_FIELDS = ("name", "value", "domain", "path")
+
+
+def clean_cookies(raw) -> list[dict] | None:
+    """Validate the cookies an extension sent with a video page.
+
+    The extension sends the browser's cookies for that page so a video that
+    needs the user's login can be read the way IDM reads it: as the person
+    who is signed in. They end up as lines in a tab-separated cookie file, so
+    any tab or line break would forge extra entries; such a cookie is dropped
+    rather than repaired.
+    """
+    if raw is None:
+        return None
+    if not isinstance(raw, list) or len(raw) > MAX_COOKIES:
+        raise ValueError("bad cookies")
+
+    cleaned = []
+    for item in raw:
+        if not isinstance(item, dict):
+            raise ValueError("bad cookies")
+        entry = {}
+        for field in _COOKIE_FIELDS:
+            value = item.get(field, "" if field == "value" else None)
+            if field == "path" and value is None:
+                value = "/"
+            if not isinstance(value, str):
+                raise ValueError("bad cookies")
+            entry[field] = value
+        if not entry["name"] or not entry["domain"]:
+            continue
+        if any(ch in v for v in entry.values() for ch in "\t\r\n"):
+            continue
+        expires = item.get("expirationDate")
+        entry["expires"] = int(expires) if isinstance(expires, (int, float)) and expires > 0 else 0
+        entry["secure"] = bool(item.get("secure"))
+        entry["host_only"] = bool(item.get("hostOnly"))
+        entry["http_only"] = bool(item.get("httpOnly"))
+        cleaned.append(entry)
+    return cleaned
+
 
 def token_file() -> Path:
     """Where the pairing token is kept between runs."""
@@ -122,9 +167,11 @@ class BridgeHandler(BaseHTTPRequestHandler):
 
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if length <= 0 or length > 64 * 1024:
+            if length <= 0 or length > MAX_BODY:
                 raise ValueError("bad length")
             payload = json.loads(self.rfile.read(length).decode("utf-8"))
+            if not isinstance(payload, dict):
+                raise ValueError("not an object")
         except (ValueError, UnicodeDecodeError):
             self._reply(400, {"error": "bad request"}, origin)
             return
@@ -136,7 +183,16 @@ class BridgeHandler(BaseHTTPRequestHandler):
 
         filename = payload.get("filename") or None
         try:
-            self.bridge.on_download(url, filename)
+            cookies = clean_cookies(payload.get("cookies"))
+        except ValueError:
+            self._reply(400, {"error": "bad cookies"}, origin)
+            return
+
+        try:
+            if cookies:
+                self.bridge.on_download(url, filename, cookies=cookies)
+            else:
+                self.bridge.on_download(url, filename)
         except Exception as exc:
             self._reply(500, {"error": str(exc)[:200]}, origin)
             return

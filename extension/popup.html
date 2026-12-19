@@ -8,7 +8,7 @@
         --surface: #1b1b1f;
         --surface-2: #232329;
         --border: #34343c;
-        --accent: #2f6fed;
+        --accent: #16a34a;
         --dim: #8b8b96;
       }
       body {
@@ -76,6 +76,12 @@
         margin-top: 12px;
         font-size: 12px;
       }
+      .note {
+        font-size: 11px;
+        line-height: 1.45;
+        color: var(--dim);
+        margin-top: 4px;
+      }
       .saved {
         font-size: 11px;
         color: #3fb950;
@@ -110,6 +116,19 @@
     <div class="toggle">
       <span>Intercept downloads</span>
       <input type="checkbox" id="enabled" />
+    </div>
+    <div class="toggle">
+      <span>Download button on videos</span>
+      <input type="checkbox" id="videoButton" />
+    </div>
+    <div class="toggle">
+      <span>Use my browser login for videos</span>
+      <input type="checkbox" id="shareLogin" />
+    </div>
+    <div class="note">
+      For videos that need you to be signed in (age-restricted, members-only,
+      friends-only). Only that site's cookies are sent, only to ODM on this
+      computer, and ODM deletes them as soon as it has read the video.
     </div>
 
     <label for="token">Pairing token (from ODM)</label>
