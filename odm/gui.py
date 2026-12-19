@@ -26,7 +26,7 @@ WHATSAPP_NUMBER = "+8801625251930"
 WHATSAPP_URL = "https://wa.me/8801625251930"
 DEFAULT_DIR = Path.home() / "Downloads"
 
-ACCENT = "#2f6fed"
+ACCENT = "#16a34a"
 SURFACE = "#1b1b1f"
 SURFACE_2 = "#232329"
 BORDER = "#34343c"
@@ -34,7 +34,7 @@ TEXT_DIM = "#8b8b96"
 
 STATE_COLOR = {
     State.RUNNING: "#3fb950",
-    State.DONE: "#58a6ff",
+    State.DONE: "#2dd4bf",
     State.PAUSED: "#d29922",
     State.ERROR: "#f85149",
     State.PENDING: TEXT_DIM,
@@ -282,7 +282,7 @@ class App(ctk.CTk):
         ctk.CTkButton(
             entry_card, text="Download", width=100, height=38, corner_radius=8,
             font=ctk.CTkFont(size=13, weight="bold"), fg_color=ACCENT,
-            hover_color="#2558c0", command=self._add_from_entry,
+            hover_color="#15803d", command=self._add_from_entry,
         ).grid(row=0, column=1, padx=(0, 12), pady=12)
 
         options = ctk.CTkFrame(entry_card, fg_color="transparent")
@@ -414,7 +414,7 @@ class App(ctk.CTk):
         self.manager.speed_limit = float(amount) * factor
 
     def _brand_hover(self, entering: bool) -> None:
-        self.brand_link.configure(text_color="#5b8ff5" if entering else ACCENT)
+        self.brand_link.configure(text_color="#22c55e" if entering else ACCENT)
         if entering:
             self._summary_before_hover = self.summary_label.cget("text")
             self.summary_label.configure(text=f"WhatsApp {WHATSAPP_NUMBER}")
@@ -534,6 +534,7 @@ class App(ctk.CTk):
             return
 
         dialog = ctk.CTkToplevel(self)
+        self._brand(dialog)
         dialog.title("Choose quality")
         dialog.geometry("380x260")
         dialog.resizable(False, False)
@@ -572,7 +573,7 @@ class App(ctk.CTk):
 
         ctk.CTkButton(
             row, text="Download", height=34, corner_radius=8, fg_color=ACCENT,
-            hover_color="#2558c0", font=ctk.CTkFont(size=13, weight="bold"), command=confirm,
+            hover_color="#15803d", font=ctk.CTkFont(size=13, weight="bold"), command=confirm,
         ).pack(side="right")
         ctk.CTkButton(
             row, text="Cancel", width=80, height=34, corner_radius=8, fg_color=SURFACE_2,
@@ -657,6 +658,24 @@ class App(ctk.CTk):
             return
         self.after(0, lambda: self.manager.add(url, filename=filename))
 
+    def _brand(self, dialog) -> None:
+        """Give a dialog ODM's icon instead of customtkinter's default one.
+
+        CTkToplevel sets its own icon about 200 ms after it opens on Windows,
+        so ours has to be applied after that or it is overwritten.
+        """
+        icon = resource_path("icons/app.ico")
+        if not icon.exists():
+            return
+
+        def apply():
+            try:
+                dialog.iconbitmap(str(icon))
+            except tk.TclError:
+                pass
+
+        dialog.after(260, apply)
+
     def _bring_to_front(self) -> None:
         """Surface the window, so the quality picker is not hidden behind the browser."""
         try:
@@ -695,6 +714,7 @@ class App(ctk.CTk):
         from . import updater
 
         dialog = ctk.CTkToplevel(self)
+        self._brand(dialog)
         dialog.title("Update available")
         dialog.geometry("420x330")
         dialog.resizable(False, False)
@@ -742,7 +762,7 @@ class App(ctk.CTk):
 
         update_btn = ctk.CTkButton(
             row, text="Update now", height=34, corner_radius=8, fg_color=ACCENT,
-            hover_color="#2558c0", font=ctk.CTkFont(size=12, weight="bold"),
+            hover_color="#15803d", font=ctk.CTkFont(size=12, weight="bold"),
             command=update_now,
         )
         update_btn.pack(side="right")
@@ -810,6 +830,7 @@ class App(ctk.CTk):
 
     def _open_settings(self) -> None:
         dialog = ctk.CTkToplevel(self)
+        self._brand(dialog)
         dialog.title("Settings")
         # Taller than it was: browser integration, schedule and updates all
         # have to fit without scrolling.
@@ -937,7 +958,7 @@ class App(ctk.CTk):
         row.pack(padx=20, pady=(10, 0), fill="x")
         bridge_btn = ctk.CTkButton(
             row, text="Stop bridge" if self.bridge.running else "Start bridge",
-            width=110, height=30, corner_radius=6, fg_color=ACCENT, hover_color="#2558c0",
+            width=110, height=30, corner_radius=6, fg_color=ACCENT, hover_color="#15803d",
             font=ctk.CTkFont(size=11), command=toggle_bridge,
         )
         bridge_btn.pack(side="left")

@@ -1,4 +1,4 @@
-# Release notes — ODM 1.5.2 (Google Play)
+# Release notes — ODM 1.5.3 (Google Play)
 
 ## What's new (Play Console field, max 500 characters per language)
 
@@ -56,16 +56,16 @@ through. 1.5.0 must never be promoted.
 
 ## File to upload
 
-`android/play-store/release/ODM-1.5.2-playstore.aab` — a copy of
+`android/play-store/release/ODM-1.5.3-playstore.aab` — a copy of
 `android/build/app/outputs/bundle/release/app-release.aab` built by
 `tool\build_play.ps1`, signed with the release key, and confirmed free of
 `REQUEST_INSTALL_PACKAGES` and of Google's test AdMob App ID.
 
-versionCode 6 / versionName 1.5.2 (from `pubspec.yaml`: `version: 1.5.2+6`).
+versionCode 7 / versionName 1.5.3 (from `pubspec.yaml`: `version: 1.5.3+7`).
 Play refuses to accept a versionCode twice, even on a different track, so
-bump the `+6` before rebuilding if this one has already been uploaded.
+bump the `+7` before rebuilding if this one has already been uploaded.
 
-Publishing 1.5.2 to production makes every 1.5.1 user update before they
+Publishing 1.5.3 to production makes every 1.5.1 user update before they
 can carry on (the mandatory update added in 1.5.0).
 
 ## Testing a release build before upload

@@ -23,9 +23,14 @@ Future<void> showAddDownloadSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => Padding(
+    // The sheet's background runs under the transparent navigation bar
+    // (useSafeArea only covers the top), but its content must stop above it,
+    // or the Download button sits beneath the system buttons. paddingOf is 0
+    // while the keyboard is up, when viewInsets already lifts the content.
+    builder: (sheetContext) => Padding(
       padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
+        bottom: MediaQuery.of(context).viewInsets.bottom +
+            MediaQuery.paddingOf(sheetContext).bottom,
       ),
       child: _AddDownloadSheet(controller: controller, initialUrl: initialUrl),
     ),
@@ -51,6 +56,8 @@ class _AddDownloadSheetState extends State<_AddDownloadSheet> {
   String? _error;
   MediaInfo? _media;
   int? _chosenHeight;
+
+  final _sheet = DraggableScrollableController();
 
   @override
   void initState() {
@@ -82,6 +89,7 @@ class _AddDownloadSheetState extends State<_AddDownloadSheet> {
   @override
   void dispose() {
     _urlField.dispose();
+    _sheet.dispose();
     super.dispose();
   }
 
@@ -109,6 +117,7 @@ class _AddDownloadSheetState extends State<_AddDownloadSheet> {
             : info.videoHeights().first;
         _resolving = false;
       });
+      _growToShowQualities();
     } on ExtractorException catch (error) {
       if (stale()) return;
       if (error.isPlainFile) {
@@ -172,11 +181,26 @@ class _AddDownloadSheetState extends State<_AddDownloadSheet> {
     if (!duplicate) Ads.instance.afterDownloadQueued();
   }
 
+  /// A video brings a preview and a row of qualities, which push the
+  /// Download button below the sheet's opening height; grow the sheet so the
+  /// whole choice is visible without scrolling.
+  void _growToShowQualities() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_sheet.isAttached || _sheet.size >= 0.85) return;
+      _sheet.animateTo(
+        0.85,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
     return DraggableScrollableSheet(
+      controller: _sheet,
       expand: false,
       initialChildSize: 0.55,
       minChildSize: 0.4,

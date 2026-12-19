@@ -8,7 +8,7 @@ import customtkinter as ctk
 
 from . import setup
 
-ACCENT = "#2f6fed"
+ACCENT = "#16a34a"
 SURFACE = "#1b1b1f"
 SURFACE_2 = "#232329"
 BORDER = "#34343c"
@@ -92,7 +92,7 @@ class SetupWindow(ctk.CTk):
                 variable=var,
                 font=ctk.CTkFont(size=12),
                 fg_color=ACCENT,
-                hover_color="#2558c0",
+                hover_color="#15803d",
                 border_color=BORDER,
                 corner_radius=4,
                 checkbox_width=18,
@@ -110,7 +110,7 @@ class SetupWindow(ctk.CTk):
 
         self.install_btn = ctk.CTkButton(
             row, text="Install", height=38, corner_radius=8, fg_color=ACCENT,
-            hover_color="#2558c0", font=ctk.CTkFont(size=13, weight="bold"),
+            hover_color="#15803d", font=ctk.CTkFont(size=13, weight="bold"),
             command=self._install,
         )
         self.install_btn.pack(side="right")
@@ -250,7 +250,7 @@ class SetupWindow(ctk.CTk):
         row.pack(side="bottom", fill="x", padx=24, pady=18)
         ctk.CTkButton(
             row, text="Open ODM", height=38, corner_radius=8, fg_color=ACCENT,
-            hover_color="#2558c0", font=ctk.CTkFont(size=13, weight="bold"),
+            hover_color="#15803d", font=ctk.CTkFont(size=13, weight="bold"),
             command=self._finish,
         ).pack(side="right")
         ctk.CTkButton(

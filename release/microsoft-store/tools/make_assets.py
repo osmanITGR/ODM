@@ -15,7 +15,7 @@ ROOT = HERE.parent.parent
 ASSETS = HERE / "assets"
 GRAPHICS = HERE / "graphics"
 
-BLUE = (47, 111, 237, 255)
+GREEN = (22, 163, 74, 255)
 DARK = (17, 24, 39, 255)
 
 ICON = Image.open(ROOT / "android" / "assets" / "icon" / "odm_icon.png").convert("RGBA")
@@ -94,7 +94,17 @@ def edge_addon() -> None:
     folder = HERE / "edge-addon"
     folder.mkdir(parents=True, exist_ok=True)
     canvas(300, 300, 1.0).save(folder / "logo-300x300.png")
-    shutil.make_archive(str(folder / "odm-extension"), "zip", ROOT / "extension")
+    # The same YouTube-free copy the app package carries; see
+    # odm.store.make_store_extension.
+    import sys
+    import tempfile
+
+    sys.path.insert(0, str(ROOT))
+    from odm.store import make_store_extension
+
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = make_store_extension(ROOT / "extension", Path(tmp) / "extension")
+        shutil.make_archive(str(folder / "odm-extension"), "zip", copy)
 
 
 if __name__ == "__main__":
