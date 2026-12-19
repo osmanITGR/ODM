@@ -3,12 +3,24 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
-/// A deep blue that reads as "utility software" rather than "media app", and
-/// keeps enough contrast against both surfaces for progress bars to pop.
-const Color _seed = Color(0xFF1F6FEB);
+/// ODM green, the same as the launcher icon and store graphics. The scheme
+/// built from it keeps enough contrast on both surfaces for progress bars.
+const Color _seed = Color(0xFF16A34A);
 
 ThemeData buildTheme(Brightness brightness) {
-  final scheme = ColorScheme.fromSeed(seedColor: _seed, brightness: brightness);
+  var scheme = ColorScheme.fromSeed(seedColor: _seed, brightness: brightness);
+  if (brightness == Brightness.light) {
+    // A soft green page rather than near-white, with white cards, sheets and
+    // the ad card on it; chips, progress tracks and fields a deeper mint.
+    scheme = scheme.copyWith(
+      surface: const Color(0xFFE6F4E7),
+      surfaceContainerLowest: Colors.white,
+      surfaceContainerLow: Colors.white,
+      surfaceContainer: const Color(0xFFF3F9F3),
+      surfaceContainerHigh: const Color(0xFFEEF6EE),
+      surfaceContainerHighest: const Color(0xFFD3E8D5),
+    );
+  }
 
   return ThemeData(
     colorScheme: scheme,

@@ -95,9 +95,13 @@ class _AddDownloadSheetState extends State<_AddDownloadSheet> {
       _media = null;
     });
 
+    // The field may have been edited while the check ran; a late answer for
+    // the old link must not land on the new one.
+    bool stale() => !mounted || _urlField.text.trim() != url;
+
     try {
       final info = await extract(url);
-      if (!mounted) return;
+      if (stale()) return;
       setState(() {
         _media = info;
         _chosenHeight = info.videoHeights().isEmpty
@@ -106,7 +110,7 @@ class _AddDownloadSheetState extends State<_AddDownloadSheet> {
         _resolving = false;
       });
     } on ExtractorException catch (error) {
-      if (!mounted) return;
+      if (stale()) return;
       if (error.isPlainFile) {
         // Nothing to choose for a plain file; Download queues it as it is.
         setState(() => _resolving = false);
@@ -117,7 +121,7 @@ class _AddDownloadSheetState extends State<_AddDownloadSheet> {
         _resolving = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (stale()) return;
       setState(() {
         _error = 'Could not read that link. $error';
         _resolving = false;
@@ -202,6 +206,7 @@ class _AddDownloadSheetState extends State<_AddDownloadSheet> {
                     suffixIcon: _urlField.text.isEmpty
                         ? null
                         : IconButton(
+                            tooltip: 'Clear',
                             icon: const Icon(Icons.clear),
                             onPressed: () => setState(() {
                               _urlField.clear();
@@ -210,7 +215,14 @@ class _AddDownloadSheetState extends State<_AddDownloadSheet> {
                             }),
                           ),
                   ),
-                  onChanged: (_) => setState(() {}),
+                  // A checked result belongs to the link it was checked for:
+                  // keeping it after an edit queued the old video.
+                  onChanged: (_) => setState(() {
+                    _resolving = false;
+                    _media = null;
+                    _chosenHeight = null;
+                    _error = null;
+                  }),
                 ),
                 const SizedBox(height: 16),
 

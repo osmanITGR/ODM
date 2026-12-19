@@ -35,6 +35,10 @@ class DownloadManager {
   int concurrent;
   bool boost;
 
+  /// Set while the Wi-Fi-only rule holds downloads back: nothing starts
+  /// until it clears. Finished halves still mux, which spends no data.
+  bool wifiBlocked = false;
+
   /// One bucket shared by every download, so the cap is app-wide.
   final RateLimiter limiter;
 
@@ -208,6 +212,7 @@ class DownloadManager {
   /// Start queued downloads until the concurrency limit is reached.
   void pump() {
     _pumpMux();
+    if (wifiBlocked) return;
 
     final waiting = _tasks.values
         .where(
@@ -442,7 +447,9 @@ class DownloadManager {
         // user chooses when to spend data resuming it.
         ..state = state.isTerminal ? state : DownloadState.paused;
 
-      task.held = state != DownloadState.done && (raw['held'] as bool? ?? true);
+      // Held too, or the next pump() (any add, finish or settings change)
+      // would quietly restart it and spend data the user did not choose to.
+      task.held = state != DownloadState.done;
 
       final companionId = raw['companion_id'] as String?;
       if (companionId != null) pendingCompanions[task.id] = companionId;

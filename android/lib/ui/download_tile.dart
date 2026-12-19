@@ -1,6 +1,7 @@
 /// One row in the download list.
 library;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/models.dart';
@@ -33,9 +34,7 @@ class DownloadTile extends StatelessWidget {
     return Card(
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: state == DownloadState.done
-            ? () => openFile(task.resultPath)
-            : null,
+        onTap: state == DownloadState.done ? () => _open(context) : null,
         onLongPress: () => _showMenu(context),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 14, 8, 14),
@@ -70,10 +69,37 @@ class DownloadTile extends StatelessWidget {
                 onPause: onPause,
                 onResume: onResume,
                 onRetry: onRetry,
-                onOpen: () => openFile(task.resultPath),
+                onOpen: () => _open(context),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  /// Opening fails quietly on the platform side (file moved or deleted, no
+  /// app for the type); say so rather than leave the tap doing nothing.
+  Future<void> _open(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (await openFile(task.resultPath)) return;
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Could not open this file. It may have been moved or deleted, '
+          'or no app on this phone can open it.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _share(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (await shareFile(task.resultPath)) return;
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Could not share this file. It may have been moved or deleted.',
         ),
       ),
     );
@@ -96,15 +122,48 @@ class DownloadTile extends StatelessWidget {
               ),
             ),
             const Divider(),
-            if (task.state == DownloadState.done)
+            if (task.state == DownloadState.done) ...[
               ListTile(
                 leading: const Icon(Icons.open_in_new),
                 title: const Text('Open file'),
                 onTap: () {
                   Navigator.pop(sheetContext);
-                  openFile(task.resultPath);
+                  _open(context);
                 },
               ),
+              ListTile(
+                leading: const Icon(Icons.share_outlined),
+                title: const Text('Share file'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _share(context);
+                },
+              ),
+            ],
+            if (task.state == DownloadState.error)
+              ListTile(
+                leading: const Icon(Icons.refresh),
+                title: const Text('Try again'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  onRetry();
+                },
+              ),
+            ListTile(
+              leading: const Icon(Icons.link),
+              title: const Text('Copy link'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                // The page the user shared, not the CDN address behind it:
+                // that is the link that means something to them.
+                Clipboard.setData(
+                  ClipboardData(text: task.sourcePage ?? task.download.url),
+                );
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(const SnackBar(content: Text('Link copied')));
+              },
+            ),
             ListTile(
               leading: const Icon(Icons.delete_outline),
               title: Text(

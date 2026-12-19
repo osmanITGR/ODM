@@ -114,7 +114,7 @@ flutter_launcher_icons:
   image_path: "assets/icon/odm_icon.png"
   # Adaptive icon for Android 8+: the launcher draws the background and crops
   # the foreground to whatever shape the device uses.
-  adaptive_icon_background: "#2F6FED"
+  adaptive_icon_background: "#16A34A"
   adaptive_icon_foreground: "assets/icon/odm_foreground.png"
   # Monochrome layer for Android 13+ themed icons, which tint a silhouette to
   # match the user's wallpaper.

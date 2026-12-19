@@ -260,9 +260,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               controller: field,
               keyboardType: TextInputType.number,
               autofocus: true,
+              // The unit sits in the label: as a suffix it ran straight into
+              // the hint ("unlimitedKB/s") while the field was empty.
               decoration: const InputDecoration(
-                suffixText: 'KB/s',
-                hintText: 'Leave empty for unlimited',
+                labelText: 'Limit in KB/s',
+                hintText: 'Empty means unlimited',
+                floatingLabelBehavior: FloatingLabelBehavior.always,
               ),
             ),
           ],

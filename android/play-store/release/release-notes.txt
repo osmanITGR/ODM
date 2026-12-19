@@ -1,22 +1,20 @@
 <en-US>
-• TikTok videos download again
-• New: download videos from X (Twitter) posts
-• Links to a video player page no longer save a broken file
-• Clearer messages when a site needs you to sign in
-• Video titles show correctly
-• ODM is now free with ads
-• When a new version is out, the app asks you to update before continuing
-
-Please download only content you have the right to download.
+• New green look, with a matching app icon
+• Share a finished download straight to other apps
+• Long-press a download to copy its link or retry a failed one
+• Wi-Fi only now holds every download on mobile data, new ones too
+• Downloads you paused stay paused when Wi-Fi returns
+• No repeat "finished" alerts for old downloads after a restart
+• Editing a checked link no longer downloads the old video
+• A clear message when a file cannot be opened
 </en-US>
 <bn-BD>
-• TikTok ভিডিও আবার ডাউনলোড হচ্ছে
-• নতুন: X (Twitter) পোস্টের ভিডিও ডাউনলোড
-• ভিডিও প্লেয়ারের লিংক থেকে আর ভাঙা ফাইল সেভ হয় না
-• কোনো সাইটে লগইন লাগলে পরিষ্কার করে জানায়
-• ভিডিওর নাম ঠিকভাবে দেখায়
-• ODM এখন বিনামূল্যে, বিজ্ঞাপনসহ
-• নতুন সংস্করণ এলে চালিয়ে যাওয়ার আগে আপডেট করতে বলে
-
-শুধু সেই কনটেন্ট ডাউনলোড করুন যা ডাউনলোড করার অধিকার আপনার আছে।
+• নতুন সবুজ রূপ, সঙ্গে মিলিয়ে নতুন আইকন
+• ডাউনলোড শেষ হওয়া ফাইল সরাসরি অন্য অ্যাপে শেয়ার করা যায়
+• লম্বা চাপে লিংক কপি, বা ব্যর্থ ডাউনলোড আবার চেষ্টা
+• "শুধু Wi-Fi" চালু থাকলে মোবাইল ডাটায় নতুনসহ কোনো ডাউনলোড চলে না
+• নিজে থামানো ডাউনলোড Wi-Fi ফিরলেও থামানোই থাকে
+• অ্যাপ আবার খুললে পুরোনো ডাউনলোডের নোটিফিকেশন আর আসে না
+• যাচাই করা লিংক বদলালে আর পুরোনো ভিডিও নামে না
+• ফাইল খোলা না গেলে পরিষ্কার করে জানায়
 </bn-BD>

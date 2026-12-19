@@ -22,3 +22,16 @@ Future<bool> openFile(String path) async {
     return false;
   }
 }
+
+/// Offer [path] to other apps through the system share sheet. Returns false
+/// when the file is missing or the platform call fails.
+Future<bool> shareFile(String path) async {
+  try {
+    return await _channel.invokeMethod<bool>('shareFile', {'path': path}) ??
+        false;
+  } on PlatformException {
+    return false;
+  } on MissingPluginException {
+    return false;
+  }
+}

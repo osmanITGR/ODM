@@ -1,4 +1,4 @@
-# Release notes — ODM 1.5.0 (Google Play)
+# Release notes — ODM 1.5.2 (Google Play)
 
 ## What's new (Play Console field, max 500 characters per language)
 
@@ -18,47 +18,63 @@ folder is already in that format:
 
 Select the whole file's contents and paste it into that one box. Play
 parses the tags itself; nothing else needs typing. Each language's text is
-under its 500-character limit.
+under its 500-character limit (English 447, Bengali 413).
 
 ## What this release actually contains
 
-Changes since 1.4.0, the first Play release:
+Changes since 1.5.1:
 
-- **Video links:** TikTok downloads work again (its CDN answered 403 because
-  the page's session cookies were not sent with the video request). X
-  (Twitter) posts are read through the public embed API. A "video" URL that
-  actually serves a web page or an error is dropped, so a Vimeo player page
-  is no longer saved as the file. Instagram, Reddit and Vimeo explain that
-  they need a signed-in visitor or stream only in pieces. HTML entities in
-  titles (`&#x27;`, `&#xb7;`) are decoded.
-- **AdMob ads (Play build only):** a banner under the home screen, a native
-  card in the download list, an interstitial after queuing a download (at
-  most every 3 minutes), and an app open ad on returning after 30 seconds
-  away. Consent through Google's UMP where required, with "Ad privacy
-  choices" in Settings.
-- **Mandatory updates (Play build only):** when Play has a newer version,
-  the app starts Play's immediate update; if declined, it shows only an
-  "Update required" screen until the update is installed.
-- **Build:** Gradle 9.3.1 and AGP 9.1.1 for Flutter 3.50; Kotlin incremental
-  compilation turned off.
+- **Green look:** the theme seed, the adaptive launcher icon, the legacy
+  icon, and the Play icon and feature graphic move from blue `#2F6FED` to
+  green `#16A34A`. The store screenshots are retaken from the new build.
+- **Share file:** "Share file" in a finished download's long-press menu
+  opens the system share sheet (a FileProvider content:// link, so no
+  storage permission is needed).
+- **Long-press menu:** "Copy link" (the page the user shared, not the CDN
+  address) and "Try again" for a failed download.
+- **Wi-Fi only fixed:** on mobile data nothing starts, including new and
+  queued downloads, where before only the downloads running at the moment
+  of the switch were paused. The connection the app launches on is read
+  too. Back on Wi-Fi, only the downloads the rule paused resume; ones the
+  user paused stay paused.
+- **No repeat notifications:** finished and failed downloads restored at
+  launch are no longer announced again (and re-scanned) on the first
+  queue change.
+- **Restart behaviour:** downloads that were queued or running when the
+  process died come back held until the user resumes them, as the code
+  always intended; before, the next queue change restarted them silently.
+- **Add sheet:** editing the link after "Check link" drops the old result,
+  so the old video can no longer be queued under the new link, and a late
+  answer for an earlier link is ignored.
+- **Smaller fixes:** a message when a finished file cannot be opened,
+  screen-reader labels and a ripple on the filter chips, a tooltip on the
+  link field's clear button.
+
+1.5.1 (already in production) fixed the launch crash in 1.5.0: R8 full
+mode stripped the constructor WorkManager's Room database is created
+through. 1.5.0 must never be promoted.
 
 ## File to upload
 
-`android/play-store/release/ODM-1.5.0-playstore.aab` — a copy of
+`android/play-store/release/ODM-1.5.2-playstore.aab` — a copy of
 `android/build/app/outputs/bundle/release/app-release.aab` built by
 `tool\build_play.ps1`, signed with the release key, and confirmed free of
 `REQUEST_INSTALL_PACKAGES` and of Google's test AdMob App ID.
 
-versionCode 4 / versionName 1.5.0 (from `pubspec.yaml`: `version: 1.5.0+4`).
+versionCode 6 / versionName 1.5.2 (from `pubspec.yaml`: `version: 1.5.2+6`).
 Play refuses to accept a versionCode twice, even on a different track, so
-bump the `+4` before rebuilding if this one has already been uploaded.
+bump the `+6` before rebuilding if this one has already been uploaded.
 
-## Play Console before rollout
+Publishing 1.5.2 to production makes every 1.5.1 user update before they
+can carry on (the mandatory update added in 1.5.0).
 
-- App content → Ads: "Yes, my app contains ads".
-- Data safety: add what the Google Mobile Ads SDK collects (see Google's
-  "Mobile Ads SDK data disclosure" page).
-- The privacy policy and terms on osmanit.online must be the versions in
-  this repo, which describe the ads and mandatory updates.
-- `https://www.osmanit.online/app-ads.txt` must contain
-  `google.com, pub-9074272156605285, DIRECT, f08c47fec0942fa0`.
+## Testing a release build before upload
+
+Debug builds skip R8, so they cannot show what R8 breaks. To run the real
+shrunk build on a phone beside the installed app, with Google's test ads:
+
+```
+flutter build apk --release -Pplay=true -Prtest=true --dart-define=ODM_TEST_ADS=true
+```
+
+It installs as `com.osmanit.odm.rtest`.

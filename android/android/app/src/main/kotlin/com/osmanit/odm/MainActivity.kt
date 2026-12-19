@@ -1,5 +1,6 @@
 package com.osmanit.odm
 
+import android.content.ClipData
 import android.content.Intent
 import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
@@ -47,6 +48,7 @@ class MainActivity : FlutterActivity() {
                     "scanFile" -> handleScan(call.argument("path"), result)
                     "isStoreBuild" -> result.success(isStoreBuild())
                     "openFile" -> result.success(openFile(call.argument("path")))
+                    "shareFile" -> result.success(shareFile(call.argument("path")))
                     "keepAwake" -> {
                         DownloadService.setActive(this, call.argument("active") ?: false)
                         result.success(null)
@@ -151,6 +153,37 @@ class MainActivity : FlutterActivity() {
             false
         } catch (_: IllegalArgumentException) {
             // The path is outside every folder the provider is configured for.
+            false
+        }
+    }
+
+    /** Offer a finished file to other apps through the system share sheet. */
+    private fun shareFile(path: String?): Boolean {
+        if (path == null) return false
+        val file = File(path)
+        if (!file.exists()) return false
+
+        val mime = MimeTypeMap.getSingleton()
+            .getMimeTypeFromExtension(file.extension.lowercase()) ?: "*/*"
+        return try {
+            val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = mime
+                putExtra(Intent.EXTRA_STREAM, uri)
+                // ClipData carries the read grant through the chooser to the
+                // app the user picks, and gives the sheet its preview.
+                clipData = ClipData.newRawUri(file.name, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(
+                Intent.createChooser(send, null).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                },
+            )
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: IllegalArgumentException) {
             false
         }
     }

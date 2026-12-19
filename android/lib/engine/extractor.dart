@@ -924,6 +924,14 @@ Future<List<MediaFormat>> _keepWorking(
 /// tied to the session the page was served in: fetched without that
 /// session's cookies, TikTok's CDN answers 403, which is why every TikTok
 /// download used to fail even though a URL had been found.
+/// Whether [body] is TikTok's interstitial browser check ("Please wait...")
+/// rather than a video page.
+bool isTikTokSecurityCheck(String body) =>
+    body.contains('_wafchallengeid') ||
+    (body.length < 4000 &&
+        body.contains('Please wait...') &&
+        !body.contains('__UNIVERSAL_DATA_FOR_REHYDRATION__'));
+
 Future<MediaInfo> _extractTikTok(
   _Page page, {
   required Duration timeout,
@@ -940,6 +948,16 @@ Future<MediaInfo> _extractTikTok(
     throw ExtractorException(
       'This TikTok link did not lead to a video. It may have expired, or '
       'the video may have been removed or made private.',
+    );
+  }
+
+  if (isTikTokSecurityCheck(page.body)) {
+    // Not the video page: TikTok sometimes answers a whole network with a
+    // browser check for a while. Saying "private" here sent people chasing
+    // the wrong cause.
+    throw ExtractorException(
+      'TikTok is showing a security check instead of the video right now. '
+      'This usually passes on its own; please try again later.',
     );
   }
 

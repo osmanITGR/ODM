@@ -81,6 +81,22 @@ void main() {
     });
   });
 
+  group('isTikTokSecurityCheck', () {
+    test('recognises the browser-check page', () {
+      const page =
+          '<!DOCTYPE html><html><head></head><body> Please wait... '
+          '<p id="wci" class="_wafchallengeid"></p></body></html>';
+      expect(isTikTokSecurityCheck(page), isTrue);
+    });
+
+    test('a real video page is not a security check', () {
+      final page =
+          '<html><body>Please wait...<script '
+          'id="__UNIVERSAL_DATA_FOR_REHYDRATION__">{}</script></body></html>';
+      expect(isTikTokSecurityCheck(page), isFalse);
+    });
+  });
+
   group('MediaInfo.plan', () {
     test('prefers a single complete stream when one exists', () {
       final info = MediaInfo(

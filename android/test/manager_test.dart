@@ -70,6 +70,24 @@ void main() {
       expect(second.tasks.single.state, DownloadState.paused);
     });
 
+    test('a task that was queued or running comes back held', () async {
+      // Unheld, it restarted at the next pump() - any add, finish or settings
+      // change - without the user choosing to spend data on it.
+      final first = manager();
+      final task = first.add(
+        'https://example.com/a.zip',
+        autostart: false,
+        filename: 'a.zip',
+      );
+      expect(task.held, isFalse);
+      await first.persist();
+
+      final second = manager();
+      await second.restore();
+
+      expect(second.tasks.single.held, isTrue);
+    });
+
     test('a task the user paused stays held', () async {
       final first = manager();
       final task = first.add(
@@ -132,6 +150,17 @@ void main() {
       final m = manager();
       await m.restore();
       expect(m.tasks, isEmpty);
+    });
+  });
+
+  group('wi-fi rule', () {
+    test('nothing starts while the Wi-Fi rule holds the queue', () async {
+      final m = manager()..wifiBlocked = true;
+      final task = m.add('https://example.com/a.zip', filename: 'a.zip');
+
+      expect(m.activeCount, 0);
+      expect(task.state, DownloadState.pending);
+      expect(task.held, isFalse, reason: 'it starts once Wi-Fi is back');
     });
   });
 

@@ -166,6 +166,10 @@ class _OdmAppState extends State<OdmApp> with WidgetsBindingObserver {
               .copyWith(
                 statusBarColor: Colors.transparent,
                 systemNavigationBarColor: Colors.transparent,
+                // With 3-button navigation Android lays a pale scrim over a
+                // transparent bar "for contrast", a white strip under the
+                // green page. The icons already follow the theme.
+                systemNavigationBarContrastEnforced: false,
               ),
           child: child!,
         );
