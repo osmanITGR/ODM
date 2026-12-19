@@ -4,7 +4,7 @@ Partner Center product: **ODM** (Store ID `9NF20ZRNLN9Z`)
 
 | ফোল্ডার / ফাইল | কী আছে |
 |---|---|
-| `package/ODM-1.4.0-x64.msix` | আপলোড করার package |
+| `package/ODM-1.5.0-x64.msix` | আপলোড করার package |
 | `identity.json` | Partner Center-এর তিনটা পরিচয় মান (**আগে পূরণ করতে হবে**) |
 | `build-msix.ps1` | package বানানোর স্ক্রিপ্ট |
 | `listing/listing-en.md`, `listing-bn.md` | নাম, বর্ণনা, ফিচার, search terms, ক্যাপশন |
@@ -71,7 +71,7 @@ Package **unsigned** — এটাই ঠিক, Store নিজে sign কর�
 - বাকি প্রশ্ন পড়ে যা সত্যি তা-ই দিন
 
 ### ৪. Packages
-- `package/ODM-1.4.0-x64.msix` আপলোড করুন
+- `package/ODM-1.5.0-x64.msix` আপলোড করুন
 - Device family: শুধু **Windows 10/11 Desktop**
 - runFullTrust নিয়ে সতর্কবার্তা আসা স্বাভাবিক — ধাপ ৬-এ কারণ লিখবেন
 
@@ -93,6 +93,8 @@ Package **unsigned** — এটাই ঠিক, Store নিজে sign কর�
 - নিজে-নিজে install হয় না, নিজে update খোঁজে না (Store করে)
 - YouTube থেকে ডাউনলোড বন্ধ (Play build-এর মতো)
 - এক্সটেনশন ফোল্ডার `%USERPROFILE%\ODM\extension`-এ থাকে
+- প্যাকেজের এক্সটেনশনে YouTube-এর অনুমতি, বোতাম বা কোড নেই: build-এর সময়
+  `odm.store.make_store_extension` সেটা বাদ দেয় (`// store:omit-start … end` দাগ দেওয়া অংশও)
 - FFmpeg সাথে নেই — না থাকলে আলাদা video+audio কোয়ালিটি নামবে না
 
 ## ঝুঁকি
@@ -102,7 +104,7 @@ Package **unsigned** — এটাই ঠিক, Store নিজে sign কর�
   admin লাগে)। এই ফোল্ডার বানানোর সময় এটা চালানো হয়নি।
 
 ## পরের আপডেটে
-1. `odm/__init__.py` আর `version_info.txt`-এ version বাড়ান (যেমন 1.4.1)
+1. `odm/__init__.py` আর `version_info.txt`-এ version বাড়ান (যেমন 1.5.1)
 2. `build-msix.ps1` চালান (`-SkipExe` ছাড়া)
 3. UI বদলালে: `python release\microsoft-store\tools\take_screenshots.py`
 4. নতুন submission-এ package আপলোড করে "What's new" লিখুন

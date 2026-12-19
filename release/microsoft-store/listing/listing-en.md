@@ -37,7 +37,11 @@ Support: WhatsApp +880 1625 251930 · osmanit.online
 
 ## What's new in this version
 ```
-First release on Microsoft Store.
+Version 1.5.0
+- Browser extension: a "Download with ODM" button over the video on supported sites, and ODM entries in the right-click menu for links, videos and pages
+- Videos you can watch while signed in to a site can now be read with your browser login (optional; the login stays on your computer and is deleted right after use)
+- ODM comes to the front with the quality picker when a video is sent from the browser
+- Clearer messages when a video cannot be read
 ```
 
 ## Product features (one per box)
@@ -48,7 +52,7 @@ Pause, resume and continue interrupted downloads
 Optional app-wide speed limit
 Download scheduling by time window
 Optional clipboard watching
-Optional browser extension for Chromium browsers
+Optional browser extension with a download button on videos
 Video quality choice on supported pages
 No ads, no account, no tracking
 ```

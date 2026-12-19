@@ -8,14 +8,16 @@
   const MIN_WIDTH = 240;
   const MIN_HEIGHT = 135;
 
-  // YouTube plays muted previews on the home page and in search; only a
-  // watch, shorts or live page names one video ODM can read.
+  // Some sites play muted previews in their feeds; on those, only a page
+  // that names one video gets the button.
   function pageNamesOneVideo() {
     const { hostname, pathname } = location;
+    // store:omit-start
     if (/(^|\.)youtube\.com$/.test(hostname)) {
       return /^\/(watch|shorts\/|live\/|embed\/)/.test(pathname);
     }
-    return true;
+    // store:omit-end
+    return !!(hostname && pathname);
   }
 
   const host = document.createElement("div");

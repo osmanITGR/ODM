@@ -3,21 +3,9 @@ const BRIDGE = "http://127.0.0.1:47653";
 // File types worth intercepting. Everything else goes to the browser as usual.
 const INTERESTING = /\.(zip|rar|7z|tar|gz|bz2|xz|iso|img|exe|msi|apk|dmg|deb|rpm|appimage|pdf|epub|mobi|mp3|flac|wav|m4a|ogg|opus|mp4|mkv|avi|mov|webm|flv|m4v|wmv|doc|docx|xls|xlsx|ppt|pptx|csv|bin|pkg|jar|whl)$/i;
 
-// Sites where "Download this video" is offered. Keep in step with the
-// content_scripts matches in manifest.json.
-const VIDEO_SITES = [
-  "*://*.youtube.com/*",
-  "*://*.facebook.com/*",
-  "*://*.instagram.com/*",
-  "*://*.x.com/*",
-  "*://*.twitter.com/*",
-  "*://*.tiktok.com/*",
-  "*://*.vimeo.com/*",
-  "*://*.dailymotion.com/*",
-  "*://*.reddit.com/*",
-  "*://*.twitch.tv/*",
-  "*://*.bilibili.com/*",
-];
+// Sites where "Download this video" is offered: the ones the content script
+// runs on. Read from the manifest so a build can narrow the list in one place.
+const VIDEO_SITES = chrome.runtime.getManifest().content_scripts?.[0]?.matches || [];
 
 async function settings() {
   return chrome.storage.local.get({
